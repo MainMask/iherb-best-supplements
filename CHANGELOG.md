@@ -2,7 +2,7 @@
 
 ## 1.1.0 — 2026-12-13
 
-- Releases are built automatically: pushing a `v*` tag runs the tests, packs the skill and attaches `iherb-best-supplements.skill` to the release.
+- Releases are built automatically: a new version section at the top of this changelog, pushed to `main`, runs the tests, creates the tag and release, packs the skill and attaches `iherb-best-supplements.skill`.
 - New section «Maintaining this skill» in `SKILL.md`: the repository is the source of truth; changes are tested, pushed and released from it.
 
 ## 1.0.0 — 2026-12-13

@@ -67,7 +67,7 @@ skills/iherb-best-supplements/
 python3 skills/iherb-best-supplements/scripts/test_score.py
 ```
 
-The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip and a frozen creatine run whose top-5 must not change unless the methodology changes on purpose. They run on every push via GitHub Actions. Pushing a tag like `v1.1.0` also packs the skill and attaches `iherb-best-supplements.skill` to that release automatically. After editing the skill text, also walk through `references/regression-cases.md`.
+The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip and a frozen creatine run whose top-5 must not change unless the methodology changes on purpose. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
 
 ## Limitations
 

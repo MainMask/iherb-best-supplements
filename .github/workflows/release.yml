@@ -1,9 +1,13 @@
 name: release
-# Push a tag like v1.1.0 → tests run, the skill is packed into iherb-best-supplements.skill
-# and attached to the GitHub release of that tag (created if missing, replaced if present).
+# A new "## X.Y.Z — date" section at the top of CHANGELOG.md, pushed to main, creates release vX.Y.Z:
+# tests run, the skill is packed into iherb-best-supplements.skill and attached to the release.
+# Pushing a tag vX.Y.Z by hand does the same (and replaces the file if the release exists).
 on:
   push:
+    branches: [main]
+    paths: [CHANGELOG.md]
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -14,18 +18,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else
+            tag="v$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | cut -d' ' -f2)"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # release notes: only this version's section of the changelog
+          awk -v v="## ${tag#v}" 'index($0,v)==1{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
       - name: Tests
         run: python3 skills/iherb-best-supplements/scripts/test_score.py
       - name: Pack the skill
         run: |
           cd skills
           zip -r ../iherb-best-supplements.skill iherb-best-supplements -x '*/__pycache__/*' '*.pyc'
-      - name: Publish to the release
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" iherb-best-supplements.skill --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$GITHUB_REF" == refs/tags/v* || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              gh release upload "$TAG" iherb-best-supplements.skill --clobber
+            else
+              echo "Release $TAG already exists; nothing to do."
+            fi
           else
-            gh release create "$GITHUB_REF_NAME" iherb-best-supplements.skill --title "${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+            gh release create "$TAG" iherb-best-supplements.skill --target "$GITHUB_SHA" --title "${TAG#v}" --notes-file notes.md
           fi
