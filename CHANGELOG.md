@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-13
+
+- Releases are built automatically: pushing a `v*` tag runs the tests, packs the skill and attaches `iherb-best-supplements.skill` to the release.
+- New section «Maintaining this skill» in `SKILL.md`: the repository is the source of truth; changes are tested, pushed and released from it.
+
 ## 1.0.0 — 2026-12-13
 
 First public release, after test runs on creatine and L-theanine (December 2026).
