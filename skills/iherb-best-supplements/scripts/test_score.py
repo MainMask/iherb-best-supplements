@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Tests for score.py and notion_brands.py. Run: python3 scripts/test_score.py (from the skill folder)."""
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import score  # noqa: E402
+
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "score.py")
+
+
+def item(name, brand, level, price, units, reviews=1000, rating=4.8, prop65=False, **kw):
+    d = {"name": name, "brand": brand, "level": level, "reference_raw": False, "clean_excipients": True,
+         "price": price, "units": units, "dose": 5, "form": "powder", "rating": rating,
+         "reviews": reviews, "prop65": prop65}
+    d.update(kw)
+    return d
+
+
+class WeightsTest(unittest.TestCase):
+    def test_a_only_in_prop65_does_not_keep_base_weights(self):
+        items = score.prepare([item("A", "A", "A", 30, 300, prop65=True, test_year=2026),
+                               item("B", "B", "B", 40, 450)])
+        w, no_a = score.weights_for(items, 2026)
+        self.assertTrue(no_a)
+        self.assertEqual(w, score.NO_A_WEIGHTS)
+
+    def test_a_without_prop65_keeps_base_weights(self):
+        items = score.prepare([item("A", "A", "A", 30, 300, test_year=2026), item("B", "B", "B", 40, 450)])
+        w, no_a = score.weights_for(items, 2026)
+        self.assertFalse(no_a)
+        self.assertEqual(w, score.BASE_WEIGHTS)
+
+
+class NewProductTest(unittest.TestCase):
+    today = datetime.date(2026, 12, 12)
+
+    def test_few_reviews(self):
+        self.assertIn("reviews: 21", score.new_product_flag(item("X", "X", "B", 1, 1, reviews=21), self.today))
+
+    def test_recent_listing(self):
+        f = score.new_product_flag(item("X", "X", "B", 1, 1, first_available="2026-07"), self.today)
+        self.assertIn("5 mo.", f)
+
+    def test_established(self):
+        self.assertEqual(score.new_product_flag(item("X", "X", "B", 1, 1, first_available="2016-09"),
+                                                self.today), "")
+
+
+class PriceTest(unittest.TestCase):
+    def test_powder_price_per_dose(self):
+        it = score.prepare([item("X", "X", "C", 38.46, 1000)])[0]
+        self.assertAlmostEqual(it["_ppd"], 0.1923, places=4)
+        self.assertEqual(it["_fit"], "exact")
+
+
+class CliTest(unittest.TestCase):
+    def test_full_run_reports_new_products_in_top3(self):
+        data = {"date": "2026-12-12", "items": [
+            item("New", "New", "B", 43, 450, reviews=21, first_available="2026-04"),
+            item("Old", "Old", "B", 44, 450, reviews=7000, first_available="2016-09"),
+            item("Cheap", "Cheap", "C", 38, 1000, reviews=5000),
+            item("P65", "P65", "A", 30, 300, prop65=True, test_year=2026)],
+            "brands": {}}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        try:
+            out = subprocess.run([sys.executable, SCRIPT, f.name], capture_output=True, text=True,
+                                 check=True).stdout
+        finally:
+            os.unlink(f.name)
+        self.assertIn("no level A", out)
+        self.assertIn("New products in the top 3", out)
+        self.assertIn("New (reviews: 21", out)
+
+
+class NotionBrandsTest(unittest.TestCase):
+    def test_row_conversion(self):
+        import notion_brands as nb
+        b = nb.row_to_brand({"Бренд": "Thorne", "date:Проверено:start": "2026-12-12", "Основан": 1984.0,
+                             "Сертификаты линейки": "nsf_usp", "GMP в реестре": "__YES__",
+                             "Производитель раскрыт": "__YES__", "Публичные COA": "__NO__", "FDA": "none",
+                             "Провал теста": "не проверено", "Prop 65 за 5 лет": "да"})
+        self.assertEqual(b["founded"], 1984)
+        self.assertTrue(b["gmp_third_party"])
+        self.assertFalse(b["public_coa"])
+        self.assertIsNone(b["failed_independent_test"])
+        self.assertTrue(b["prop65_actions"])
+        score_value, _, flags = score.brand_score(b, 2026)
+        self.assertEqual(score_value, 60)  # 20 age + 30 NSF + 15 GMP + 10 manufacturer − 15 Prop 65
+        self.assertTrue(any("penalties unchecked" in f for f in flags))
+
+    def test_unknown_fda_is_unchecked(self):
+        import notion_brands as nb
+        self.assertIsNone(nb.row_to_brand({"FDA": "не проверено"})["serious_fda"])
+
+
+class DoseFitTest(unittest.TestCase):
+    """Dose fit: cases from the L-theanine run (Doctor's Best 150 mg) and SKILL.md rules."""
+
+    def fit(self, unit_amount, form="capsule", dose=200):
+        it = score.prepare([item("X", "X", "C", 20, 60, form=form, unit_amount=unit_amount, dose=dose)])[0]
+        return it["_fit"], round(it["_ppd"], 4)
+
+    def test_150_mg_at_200_is_over_two_units(self):
+        self.assertEqual(self.fit(150), ("over", round(2 * 20 / 60, 4)))
+
+    def test_two_units_make_exact(self):
+        self.assertEqual(self.fit(100)[0], "exact")
+
+    def test_scored_tablet_splits(self):
+        self.assertEqual(self.fit(400, form="tablet"), ("split", round(20 / 60 / 2, 4)))
+
+    def test_capsule_cannot_split(self):
+        self.assertEqual(self.fit(400)[0], "over")
+
+
+class Prop65OrderTest(unittest.TestCase):
+    def test_prop65_goes_last_despite_higher_score(self):
+        items = score.prepare([item("Best", "Best", "A", 20, 1000, prop65=True, test_year=2026,
+                                    reference_raw=True),
+                               item("Weak", "Weak", "D", 60, 300)])
+        rows = score.criteria(items, {}, 2026)
+        w, _ = score.weights_for(items, 2026)
+        places = score.rank(rows, w)
+        self.assertGreater(score.total(places[1]["best"], w), score.total(places[0]["best"], w))
+        self.assertEqual([p["best"]["brand"] for p in places], ["Weak", "Best"])
+
+
+def brand_to_row(name, b):
+    """Reverse conversion — how a brand is stored in Notion (query_data_sources format)."""
+    import notion_brands as nb
+    tri = {True: "да", False: "нет", None: "не проверено"}
+    yes = lambda v: "__YES__" if v else "__NO__"  # noqa: E731
+    row = {"Бренд": name, nb.BRAND_FIELDS["checked"]: b["checked"],
+           nb.BRAND_FIELDS["founded"]: float(b["founded"]) if b["founded"] else None,
+           nb.BRAND_FIELDS["independent_cert"]: b["independent_cert"],
+           nb.BRAND_FIELDS["serious_fda"]: b["serious_fda"] or "не проверено",
+           nb.BRAND_FIELDS["failed_independent_test"]: tri[b["failed_independent_test"]],
+           nb.BRAND_FIELDS["prop65_actions"]: tri[b["prop65_actions"]]}
+    for k in ("gmp_third_party", "manufacturer_disclosed", "public_coa"):
+        row[nb.BRAND_FIELDS[k]] = yes(b[k])
+    return row
+
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+
+class CreatineRegressionTest(unittest.TestCase):
+    """Frozen creatine run of 2026-12-12. If the order changed after editing score.py, it's either
+    a bug or an intentional methodology change (then update the expectation and tell the user)."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(FIXTURES, "creatine-2026-12.json"), encoding="utf-8") as f:
+            cls.data = json.load(f)
+
+    def ranked(self, brands):
+        items = score.prepare(json.loads(json.dumps(self.data["items"])))
+        w, no_a = score.weights_for(items, 2026)
+        return [p["best"]["brand"] for p in score.rank(score.criteria(items, brands, 2026), w)], no_a
+
+    def test_top5_and_no_a_weights(self):
+        order, no_a = self.ranked(self.data["brands"])
+        self.assertTrue(no_a)
+        self.assertEqual(order[:5], ["BUBS Naturals", "MegaFood", "BPN", "Thorne", "Designs For Health"])
+
+    def test_notion_round_trip_gives_same_order(self):
+        import notion_brands as nb
+        brands = {n: nb.row_to_brand(brand_to_row(n, b)) for n, b in self.data["brands"].items()}
+        self.assertEqual(brands, self.data["brands"])
+        self.assertEqual(self.ranked(brands)[0], self.ranked(self.data["brands"])[0])
+
+
+class ComplaintsTest(unittest.TestCase):
+    def pen(self, themes):
+        return score.complaint_penalty(item("X", "X", "C", 1, 1, complaint_themes=themes))
+
+    def test_below_three_is_ignored(self):
+        self.assertEqual(self.pen({"fake": 2, "taste": 2}), (0, []))
+
+    def test_serious_outweighs_minor(self):
+        self.assertEqual(self.pen({"underfill": 3})[0], 10)
+        self.assertEqual(self.pen({"taste": 3})[0], 2)
+
+    def test_caps(self):
+        self.assertEqual(self.pen({"fake": 9, "foreign": 9, "taste": 20})[0], 30 + 5)
+
+    def test_serious_five_goes_to_manual_review(self):
+        p, flags = self.pen({"spoiled": 5})
+        self.assertEqual(p, 20)
+        self.assertTrue(flags and "MANUAL REVIEW" in flags[0])
+
+    def test_old_format_still_works(self):
+        self.assertEqual(score.complaint_penalty(item("X", "X", "C", 1, 1, complaints_penalty=3)), (3.0, []))
+
+    def test_unknown_theme_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.pen({"clumps": 4})
+
+    def test_penalty_lowers_reviews_score(self):
+        base = item("A", "A", "C", 30, 300, reviews=5000)
+        bad = dict(base, name="B", brand="B", complaint_themes={"fake": 4})
+        rows = score.criteria(score.prepare([base, bad]), {}, 2026)
+        self.assertAlmostEqual(rows[0]["reviews"] - rows[1]["reviews"], 15)
+
+
+class RatingFloorTest(unittest.TestCase):
+    def test_low_rating_with_many_reviews_is_excluded(self):
+        keep, out = score.rating_floor([item("Bad", "Bad", "C", 1, 1, rating=3.9, reviews=150),
+                                        item("Few", "Few", "C", 1, 1, rating=3.7, reviews=3),
+                                        item("Ok", "Ok", "C", 1, 1, rating=4.0, reviews=900)])
+        self.assertEqual([i["name"] for i in out], ["Bad"])
+        self.assertEqual([i["name"] for i in keep], ["Few", "Ok"])
+
+
+class LowShareTest(unittest.TestCase):
+    def test_high_share_is_flagged(self):
+        data = {"date": "2026-12-12", "brands": {}, "items": [
+            item(f"P{k}", f"P{k}", "C", 30 + k, 300, reviews=1000, low_reviews_total=60,
+                 complaint_themes={}) for k in range(4)]
+            + [item("Worse", "Worse", "C", 25, 300, reviews=1000, low_reviews_total=200, complaint_themes={})]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(data, f)
+        try:
+            out = subprocess.run([sys.executable, SCRIPT, f.name], capture_output=True, text=True,
+                                 check=True).stdout
+        finally:
+            os.unlink(f.name)
+        worse = [l for l in out.splitlines() if "Worse" in l and "1–3★" in l][0]
+        self.assertIn("HIGH", worse)
+        self.assertFalse(any("HIGH" in l for l in out.splitlines() if "P1" in l and "1–3★" in l))
+
+
+class TheanineNoBrandsTest(unittest.TestCase):
+    """Without brand data the script must warn: on this output the quick update keeps places unchanged."""
+
+    def test_warns_about_missing_brands(self):
+        out = subprocess.run([sys.executable, SCRIPT, os.path.join(FIXTURES, "theanine-2026-12.json")],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("no brand data", out)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

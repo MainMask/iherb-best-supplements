@@ -1,0 +1,110 @@
+{
+ "date": "2026-12-12",
+ "items": [
+  {
+   "name": "Sports Research Suntheanine 200 мг ×120 софтг.",
+   "brand": "Sports Research",
+   "level": "C",
+   "test_year": 2023,
+   "reference_raw": true,
+   "clean_excipients": true,
+   "price": 40.12,
+   "units": 120,
+   "unit_amount": 200,
+   "dose": 200,
+   "form": "capsule",
+   "rating": 4.7,
+   "reviews": 1791,
+   "prop65": false,
+   "first_available": "2023-11",
+   "low_reviews_total": 156,
+   "low_reviews_read": 20,
+   "complaint_themes": {
+    "side": 1
+   }
+  },
+  {
+   "name": "Doctor's Best Suntheanine 150 мг ×90",
+   "brand": "Doctor's Best",
+   "level": "C",
+   "test_year": 2023,
+   "reference_raw": true,
+   "clean_excipients": true,
+   "price": 21.99,
+   "units": 90,
+   "unit_amount": 150,
+   "dose": 200,
+   "form": "capsule",
+   "rating": 4.6,
+   "reviews": 4879,
+   "prop65": false,
+   "first_available": "2008-12",
+   "low_reviews_total": 434,
+   "low_reviews_read": 20,
+   "complaint_themes": {
+    "side": 2,
+    "taste": 2
+   }
+  },
+  {
+   "name": "Swanson Suntheanine 200 мг ×60",
+   "brand": "Swanson",
+   "level": "D",
+   "reference_raw": true,
+   "clean_excipients": false,
+   "price": 26.25,
+   "units": 60,
+   "unit_amount": 200,
+   "dose": 200,
+   "form": "capsule",
+   "rating": 4.7,
+   "reviews": 565,
+   "prop65": false,
+   "first_available": "2023-04",
+   "low_reviews_total": 30,
+   "low_reviews_read": 20,
+   "complaint_themes": {
+    "side": 2
+   }
+  },
+  {
+   "name": "Source Naturals Suntheanine 200 мг ×120",
+   "brand": "Source Naturals",
+   "level": "D",
+   "reference_raw": true,
+   "clean_excipients": false,
+   "price": 48.29,
+   "units": 120,
+   "unit_amount": 200,
+   "dose": 200,
+   "form": "capsule",
+   "rating": 4.7,
+   "reviews": 16,
+   "prop65": false,
+   "first_available": "2025-09",
+   "low_reviews_total": 1,
+   "low_reviews_read": 1,
+   "complaint_themes": {}
+  },
+  {
+   "name": "CGN AlphaWave 200 мг ×60",
+   "brand": "California Gold Nutrition",
+   "level": "D",
+   "reference_raw": false,
+   "clean_excipients": false,
+   "price": 11.07,
+   "units": 60,
+   "unit_amount": 200,
+   "dose": 200,
+   "form": "capsule",
+   "rating": 4.7,
+   "reviews": 17829,
+   "prop65": false,
+   "first_available": "2018-06",
+   "low_reviews_total": 1283,
+   "low_reviews_read": 20,
+   "complaint_themes": {}
+  }
+ ],
+ "brands": {}
+}

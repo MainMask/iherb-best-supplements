@@ -1,0 +1,93 @@
+# iHerb Best Supplements
+
+An agent skill for Claude that builds an evidence-based **top-10 of supplements in an iHerb category** — creatine, L-theanine, caffeine, omega-3 or any other — and keeps it up to date.
+
+It doesn't rank by marketing badges or star ratings alone. Every product is scored on verifiable data: independent lab tests, the brand's regulatory history, the label, price per dose and what unhappy buyers actually report. All scoring is done by a script, so the same data always gives the same order.
+
+> Built and tested in Russian (the author's language); answers come in the language of the request. Instructions are in English to save context.
+
+## What it does
+
+| Mode | Example request |
+| --- | --- |
+| Full top-10 of a category | "Make a top-10 of creatine on iHerb: monohydrate, unflavored powder, $ per 5 g, reference raw material Creapure®" |
+| Quick update of an existing shortlist | "Update prices in my L-theanine shortlist" — minutes instead of an hour |
+| Review an existing top | "Check my caffeine top for errors" |
+| Compare a new run with a past note | "Compare the result with my Notion note: what changed and why" |
+| Check one candidate | "Should product X be in my top?" |
+| Prop 65 across several tops | "Which products in my tops carry a Prop 65 warning?" |
+| Usage note (on request) | "Check my dosing notes against ISSN position stands" — uses the PubMed connector if available |
+
+The output is a document plus a ready-to-paste Notion table: product (linked to iHerb), raw material, price, price per dose, pros, cons, best quality / best value / alternative / my pick, Prop 65 status and price date.
+
+## Methodology in brief
+
+1. **Filter.** Only the pure single-ingredient form you ask for. Blends (a second active ingredient in Supplement Facts), gummies and alternative forms (another salt, sustained release, liposomal…) go to exclusions with a one-line reason. Discontinued and out-of-stock products are listed separately. A product rated below 4.0 with 100+ reviews is excluded as mass dissatisfaction.
+2. **Five criteria, 0–100 each** (default weights): verified quality 40, brand 15, composition 15, price 15, reviews 15. If no product has independent lab numbers, the weights become 25/20/20/20/15.
+   - **Verified quality** — evidence levels per product: **A** independent lab numbers (Labdoor, IFOS…), **B** a current NSF / USP certificate that tests content and contaminants, **C** a published batch COA, a public pass verdict, or an anti-doping certificate only, **D** bare badges ("Lab Tested", "GMP"). Certificates never carry over between versions of a product (regular → micronized, 150 mg → 200 mg, 450 g → 500 g).
+   - **Brand** — age, line certificates, GMP in a registry, disclosed manufacturer, public COAs; penalties for FDA warning letters, failed independent tests and Prop 65 notices from the California Attorney General database. Unchecked penalties are flagged, never silently treated as clean.
+   - **Composition** — reference raw material (Creapure®, Suntheanine®, PurCaf®…), clean excipients, whether the dose fits whole capsules.
+   - **Price** — per typical dose, relative to the cheapest.
+   - **Reviews** — Bayesian rating plus a penalty for complaint themes confirmed by reading 1–3★ reviews. Serious themes (counterfeit, foreign matter, spoilage, broken seal, underfill) weigh far more than taste; normal properties of the substance (e.g. "felt no effect" for L-theanine) aren't penalized. Five or more reports of a serious theme stop the run and ask you.
+3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation.
+4. **Honesty checks.** The script reports robustness to weight changes, near ties, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
+
+## Requirements
+
+- **Claude with code execution** (claude.ai or Claude Code) — the scoring runs in Python 3, standard library only.
+- **Claude in Chrome** — strongly recommended. iHerb closes catalog pages 2+ and review texts to plain fetching; the bundled scripts in `scripts/browser/` read them in your own browser. Also used for the California AG, FDA and NSF registries.
+- **Notion connector** — optional: finds your existing notes and keeps a brand database («Supplement Brands») so brand checks aren't repeated every run. Nothing is written to Notion without your consent.
+- **PubMed connector** — optional, for the usage-note mode.
+
+## Install
+
+- **claude.ai:** download `iherb-best-supplements.skill` from the latest release (or zip the `skills/iherb-best-supplements` folder) and upload it where you manage your skills.
+- **Claude Code:** copy `skills/iherb-best-supplements` to `~/.claude/skills/` (personal) or `.claude/skills/` (project).
+
+## Repository layout
+
+```
+skills/iherb-best-supplements/
+├── SKILL.md                    # the skill: parameters, rules, stages, output format
+├── references/
+│   ├── iherb-access.md         # how to read iHerb pages, prices, reviews, brand sites
+│   ├── brand-checks.md         # brand fields, registries, Notion brand database
+│   └── regression-cases.md     # cases from real runs to re-check after any edit
+└── scripts/
+    ├── score.py                # all scoring (input format in the header)
+    ├── notion_brands.py        # Notion brand database rows → score.py input
+    ├── test_score.py           # automated tests
+    ├── fixtures/               # frozen real runs (creatine, L-theanine, Dec 2026)
+    └── browser/                # JavaScript for Claude in Chrome: catalog, products, reviews, registries
+```
+
+## Tests
+
+```bash
+python3 skills/iherb-best-supplements/scripts/test_score.py
+```
+
+The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip and a frozen creatine run whose top-5 must not change unless the methodology changes on purpose. They run on every push via GitHub Actions. After editing the skill text, also walk through `references/regression-cases.md`.
+
+## Limitations
+
+- **Prices.** iHerb redirects many countries to a regional site with local currency. The skill takes USD from the US pages, which are sometimes cached copies; it then shows the copy date or marks the price «≈».
+- **Paywalled tests.** ConsumerLab and some Labdoor results are behind a paywall. The skill never retells paywalled numbers; a failure in a review that doesn't name the product leaves the brand's field "unchecked".
+- **Prop 65** is a California warning law, not a finding that a product is unsafe; the skill only treats it as a ranking rule.
+- **Not medical advice.** The skill compares products; it doesn't decide whether you should take a supplement or at what dose. Talk to a healthcare professional.
+
+## A note on iHerb's terms
+
+iHerb's Terms of Use ask users to access the site only through the interface iHerb provides. The browser scripts run inside your own browser session, at human pace, for personal research, and send nothing anywhere except to iHerb itself. You're responsible for using them in line with iHerb's current terms; if in doubt, use the skill without the browser scripts (catalog page 1 and product pages only).
+
+## Contributing
+
+Issues and pull requests are welcome — especially presets for new categories (form, format, dose, reference raw material, normal properties not penalized in reviews) and fixes for iHerb page changes. Please run the tests and add a regression case for any behavior you change.
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+**По-русски.** Навык составляет и обновляет топ-10 добавок категории на iHerb по проверяемым данным: независимые тесты, история бренда, состав, цена за дозу и подтверждённые жалобы в отзывах. Товары с Prop 65 — в конце топа. Отвечает на языке запроса; создавался и проверялся на русском.

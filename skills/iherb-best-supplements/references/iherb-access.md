@@ -1,0 +1,63 @@
+# Accessing iHerb pages and brand sites
+
+## General rules
+- If an iHerb or brand page didn't open on the second attempt, open it in a browser (Claude in Chrome or the built-in one) if available. If that fails too — add it to manual review with the link. Never fill in unavailable data from memory.
+- The page fetcher sometimes returns a cached copy (the response shows the copy date). Composition, Supplement Facts and Prop 65 from a copy are fine; state the copy date. Take prices per the rules below.
+
+## Working in the browser without losing data
+Ready-made scripts for every step below are in `scripts/browser/` (catalog.js, products.js, reviews.js, registries.js); the rules of this section are already built in. Write your own code only if a script broke because the site changed — and then fix the script rather than work around it.
+
+A run takes long and the browser extension may stop responding (computer asleep, tab frozen). So:
+- Run long `fetch` loops (catalog, dozens of product pages) in the background and don't wait for them in one call: a call that waits for the whole loop times out after about 45 s, although the loop keeps running. Pattern: start `(async () => { … })()`, immediately return `'started'`, then poll a progress counter.
+- Put a timeout on every request (`AbortController`, 20 s) and keep at most 3–4 requests in parallel: otherwise one hung request stalls the whole loop.
+- Store results in `window` (lives until you leave the page) or `sessionStorage` (survives navigation within the site). After each stage also save a digest to the working folder so you can resume after a disconnect.
+- Tool output is truncated at about 1,500 characters, and lines that look like cookies or query strings may be hidden entirely. Print short lines in parts, and keep only letters, digits and simple punctuation in the output.
+- In `browser_batch`, actions after navigating to another site don't run: one batch per site.
+
+## Embedded page data (checked 2026-12-13)
+Useful when a script breaks and you need another source:
+- Catalog pages contain no product data in JSON (only BreadcrumbList and FAQPage JSON-LD), and there is no `__NEXT_DATA__` anywhere on iHerb now. The catalog must be parsed from HTML (`catalog.js`).
+- Product pages carry a JSON-LD `Product` block: name, brand, `offers.price` and `priceCurrency` (local currency on a regional site), `offers.availability`, `aggregateRating.ratingValue` and `reviewCount` (= "Based on N ratings"), `gtin12`, size. Supplement Facts, Prop 65, "First available" and certifications are not in it — they come from the page itself (`products.js`). `window.PRODUCT_DETAILS` holds only IDs and a purchasable flag.
+- The star distribution (5★…1★ counts) is drawn by the reviews widget after the page loads in a browser; it isn't in the HTML that `fetch` returns. It's not needed: "Customer reviews (N)" on the reviews page filtered to 1–3★ equals the sum of the 3★, 2★ and 1★ counts (Thorne creatine: 215 + 37 + 43 = 295 of 6,987 ratings), so `low_reviews_total` / `reviews` is already the exact 1–3★ share.
+
+## Category catalog
+- Page 1 (`www.iherb.com/c/{category}`) usually loads without a browser and gives USD prices and an "N results" count. Check whether it's a cached copy.
+- Pages 2+ (`?p=2` …) are closed without a browser. In the browser open the category page (the browser may redirect to a regional site, e.g. am.iherb.com), load `/c/{category}?p=1…N` via `fetch` from the same site, parse the responses with `DOMParser` and collect from each `.product-cell-container`:
+  - `a.absolute-link` or `a.product-link`: `title` attribute — name, `href` — path `/pr/...` (convert the link to www.iherb.com);
+  - `.rating-count`: `title` attribute like "4.7/5 - 1,234 Reviews" — rating and labeled review count;
+  - "Notify me" / "Out of stock" in the card text — out of stock.
+- Screen out blends by keywords (with, &, +, plus, GABA, magnesium, caffeine, melatonin, gummies, chewable, drops, liquid, powder, lozenge…), and look through the screened-out ones by eye. Keywords give false matches: "hydration" catches "monohydrate", "with" catches "Made with Creapure®". Match on word boundaries (`\bhydration`) and check excluded listings with reference raw material separately.
+- Check candidates' Supplement Facts by loading product pages in the same background loop. The words "NSF", "ISO", "GMP", "iTested", "Informed" appear in the header and footer of every iHerb page — search for them only inside product blocks (Overview, Supplement Facts, Certifications), otherwise every product "has" them.
+
+## USD prices
+If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
+1. Category page 1 on www.iherb.com via the fetcher.
+2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in «Цены на».
+3. Search results with a price on www.iherb.com.
+Don't guess the product page address: find it in search results. If results show only a regional iHerb page (ca., uk., etc.) or a mirror with the same ID (vitacost.com/products/…-{ID}), take the `/pr/{slug}/{ID}` path from it and open it on www.iherb.com.
+If USD can't be obtained, don't convert the regional price; mark it «≈» with the source and add it to manual review. Don't change the currency in site settings without the user's consent: they are the user's settings.
+
+Which price to take:
+- `price` — the current page price without promo codes ("code …") and without in-cart-only discounts ("Save 25% in cart"): not everyone sees them, and not always.
+- `regular_price` — the regular price if the page shows a sale ("48% off $24.40"). The script checks itself whether the product stays in the top without the sale.
+- For price, the best-value size in stock.
+
+## iHerb product page
+Needed: exact name, size, availability (In stock / Out of stock / Discontinued; HTTP 410 — discontinued), rating and labeled review count, full Supplement Facts (a second active ingredient = blend), other ingredients, raw material, testing claims, Prop 65, "First available". The fetcher usually doesn't expand the collapsible "Certifications" and "Quality standards & manufacturing" sections — if the evidence level depends on them, open the page in the browser.
+
+## Reviews
+iHerb reviews load via script: `fetch` of the reviews page doesn't return them, and `ugc/api` answers 404. So open the page in the browser and read the text after it loads.
+- URL with the needed filter (a regional version works too): `/r/{same path}/{ID}?sort=2&ratings=1&ratings=2&ratings=3&isshowtranslated=true&p=1`. `sort=2` — newest first; `ratings` — 1–3 stars; `isshowtranslated=true` — machine translation to English, handy for theme search; `p` — page of 10 reviews. The top of the page shows "Customer reviews (N)": how many such reviews exist in total.
+- Take text from `document.body.innerText` and split by "Posted on": each chunk has a date, country, title and text. Element classes on the page change; don't rely on them.
+- Accumulate results per product in `sessionStorage`: it survives the move to the next reviews page.
+- Sometimes navigation opens another page (a reviewer's profile) — check `location.pathname` before parsing.
+- Confirm keyword-found themes by reading the text (penalty rules are in SKILL.md).
+Finalists only (places 1–12 after the first full scoring).
+
+## Brand site
+- Don't guess the product page address: find it by search (WebSearch restricted to the brand domain, then the site's own search `/search?q=…`).
+- Brand sites often answer the fetcher with an error — open the found address in the browser and search the page text for "Prop 65", "Proposition 65", "California", "P65", "WARNING".
+- A "California Prop 65" link in the site footer and generic "read labels, warnings…" are not a product warning. Check which block the match is in.
+- If the brand is an iHerb private label (California Gold Nutrition and other iHerb Brands), the brand site = iHerb; say so in the Prop 65 line.
+- No product page on the site (site search and search results found nothing) — the product is not demoted: «на сайте бренда не проверено: страницы товара нет», add to manual review with a link to the site.
+- Also look there for a "Certificate of Analysis" / "Lab results" link: a page with COAs by lot number means `public_coa` for the brand.

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.skill
+# your own run data (keep fixtures in skills/*/scripts/fixtures/)
+/runs/

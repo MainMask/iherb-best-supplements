@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""Scoring for an iHerb supplement top (stage 4 of the iherb-best-supplements skill).
+
+Usage:
+  python3 scripts/score.py data.json [--year 2026] [--shortlist N] [--compare "Brand A" "Brand B"]
+  --year N      — current year for brand and test age (defaults to the system date;
+                  may also be given as the second positional argument: score.py data.json 2026).
+  --shortlist N — first pass: ranks brands without the Brand criterion (its weight is spread
+                  proportionally over the others) and prints N finalists whose brand data must
+                  be collected. The brands section may be left empty for this.
+  --compare A B — break down the total difference between two brands by criterion
+                  (contribution = score difference × weight). Uses each brand's best version.
+
+data.json:
+{
+  "date": "2026-12-12",              # run date (for brand check age)
+  "items": [                         # products that passed the filter (stage 2)
+    {
+      "name": "Doctor's Best Suntheanine 150 мг, 90 капс.",
+      "brand": "Doctor's Best",      # versions of one brand share one place
+      "level": "C",                  # evidence level for the product: A / B / C / D
+      "test_year": 2023,             # year of the one-off test behind the level (ConsumerLab,
+                                     # Labdoor, COA); omit for current NSF / USP certificates
+      "extra_confirmations": 0,      # extra independent confirmations for the product (+5 each)
+      "reference_raw": true,         # reference raw material (Creapure®, Suntheanine® …)
+      "clean_excipients": true,      # no unnecessary excipients
+
+      # Price — raw data; the script computes dose fit and $ per dose itself:
+      "price": 21.99,                # current price of the size, USD, no promo codes or in-cart discounts
+      "regular_price": 21.99,        # regular price without a sale (if the page shows a discount)
+      "units": 90,                   # units (capsules, tablets) per package;
+                                     # for powder — total substance in the same units as the dose
+      "unit_amount": 150,            # substance per unit (mg); not needed for powder
+      "dose": 200,                   # typical dose in the same units (mg, g)
+      "form": "capsule",             # capsule (can't split) / tablet (can split) / powder
+      # Instead of these fields you may set "dose_fit" and "price_per_dose" by hand (old format).
+
+      "prop65": false,               # Prop 65 on the product itself (iHerb or brand site): the
+                                     # product goes after all products without Prop 65 (old name prop65_shown)
+      "rating": 4.6,
+      "reviews": 4979,
+      "low_reviews_total": 156,      # finalists only: number of 1–3★ reviews ("Customer reviews (N)"
+                                     # on the filtered reviews page; reviews.js prints it as "low total")
+      "low_reviews_read": 20,        # how many of them were read
+      "complaint_themes": {"taste": 3},  # finalists only: themes CONFIRMED by reading, count of reviews.
+                                     # Serious: fake, foreign, spoiled, seal, underfill.
+                                     # Minor: side (beyond normal for the substance), taste, noeffect, other.
+                                     # Leave out the substance's normal properties (SKILL.md table).
+                                     # Old format: "complaints_penalty": 0–5 instead of themes.
+      "first_available": "2026-04"   # "First available" from the iHerb page (YYYY-MM); used for
+                                     # the "new product" flag, doesn't affect scores
+    }
+  ],
+  "brands": {                        # one record per brand (references/brand-checks.md)
+    "Doctor's Best": {
+      "checked": "2026-12-12",       # brand check date (from the brand database or today)
+      "founded": 1990,               # founding year; null — unknown
+      "independent_cert": "lab_pass",# for OTHER products of the brand or the whole line:
+                                     # nsf_usp (NSF / USP) +30; lab_pass (public "pass" verdict
+                                     # from ConsumerLab / Labdoor) +15;
+                                     # informed (Informed Sport / Choice, BSCG) +15 / none
+      "gmp_third_party": false,      # manufacturing GMP found in the NSF/ANSI 455, NPA, UL registry
+      "manufacturer_disclosed": true,# manufacturer or own manufacturing named with an address
+      "public_coa": false,           # public batch COAs for at least some products
+      "serious_fda": "none",         # none / old (> 10 years) / recent (≤ 10 years) / null
+      "failed_independent_test": false, # failed ConsumerLab / Labdoor etc. test within 5 years / null
+      "prop65_actions": false        # within 5 years: Prop 65 on other products, a 60-day notice
+                                     # or settlement with the California AG / null
+    }
+  }
+}
+Penalty fields (serious_fda, failed_independent_test, prop65_actions): none / false only after
+searching; null or a missing field means "unchecked": no penalty, but a warning is printed for
+top-12 brands (check and rescore).
+Rating floor: products rated below 4.0 with 100+ reviews are excluded automatically (printed).
+Complaint penalty (subtracted from the Reviews score): a theme counts from 3 reviews; serious
+themes 10 + 5 per review over 3 (all serious together ≤ 30), minor themes 2 + 1 per review over 3
+(together ≤ 5). A serious theme with 5+ reviews is flagged for manual review: the user decides
+whether the product stays in the top.
+The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
+Output is in English for the agent; the agent reports to the user in Russian.
+"""
+import datetime
+import json
+import math
+import statistics
+import sys
+
+LEVEL_SCORE = {"A": 90, "B": 65, "C": 35, "D": 15}
+LEVEL_ORDER = "ABCD"
+DOSE_FIT_SCORE = {"exact": 30, "split": 10, "over": 0}
+
+BASE_WEIGHTS = {"quality": 40, "brand": 15, "composition": 15, "price": 15, "reviews": 15}
+NO_A_WEIGHTS = {"quality": 25, "brand": 20, "composition": 20, "price": 20, "reviews": 15}
+NAMES = {"quality": "Quality", "brand": "Brand", "composition": "Composition", "price": "Price",
+         "reviews": "Reviews"}
+
+CERT_SCORE = {"nsf_usp": 30, "lab_pass": 15, "informed": 15, "none": 0}
+SERIOUS_PENALTY = {"none": 0, "old": 20, "recent": 40}
+PENALTY_FIELDS = ("serious_fda", "failed_independent_test", "prop65_actions")
+
+TIE_GAP = 0.5               # "near tie" at place boundaries
+TIE_BOUNDARIES = (1, 3, 10)
+TEST_STALE = 3              # test older than 3 years — flagged stale
+TEST_EXPIRED = 5            # older than 5 years — level D
+BRAND_CHECK_DAYS = 180      # brand check older than 6 months — recheck
+NEW_PRODUCT_REVIEWS = 50    # fewer reviews — "new product": the rating says little
+NEW_PRODUCT_MONTHS = 12     # on iHerb under a year — "new product"
+RATING_FLOOR = 4.0          # below this with many reviews — mass dissatisfaction, excluded
+RATING_FLOOR_MIN_REVIEWS = 100
+SERIOUS_THEMES = ("fake", "foreign", "spoiled", "seal", "underfill")
+MINOR_THEMES = ("side", "taste", "noeffect", "other")
+THEME_MIN = 3               # a theme counts from this many reviews
+SERIOUS_BASE, SERIOUS_STEP, SERIOUS_CAP = 10, 5, 30
+MINOR_BASE, MINOR_STEP, MINOR_CAP = 2, 1, 5
+SERIOUS_MANUAL = 5          # serious theme with this many reviews — manual review
+LOW_SHARE_FLAG = 1.5        # 1–3★ share this many times above the category median — flag
+LOW_SHARE_MIN = 0.10        # ...and at least this share
+EPS = 1e-9
+
+
+def clip(x, lo=0.0, hi=100.0):
+    return max(lo, min(hi, x))
+
+
+def brand_of(i):
+    return i.get("brand", i["name"])
+
+
+# ---------- price and dose fit ----------
+
+def price_and_fit(i, price):
+    """(dose fit, $ per dose, note) from raw fields or the old manual fields."""
+    if "units" in i and "dose" in i:
+        units, dose = float(i["units"]), float(i["dose"])
+        form = i.get("form", "capsule")
+        if form == "powder":
+            return "exact", price * dose / units, "powder"
+        u = float(i["unit_amount"])
+        per_unit = price / units
+        n = dose / u
+        if abs(n - round(n)) < EPS and round(n) >= 1:
+            k = int(round(n))
+            return "exact", per_unit * k, f"{k} units" if k > 1 else "1 unit"
+        if form == "tablet" and u > dose and abs(u / dose - round(u / dose)) < EPS:
+            return "split", per_unit * dose / u, f"1/{int(round(u / dose))} tablet"
+        k = math.ceil(dose / u - EPS)
+        return "over", per_unit * k, f"{k} units = {k * u:g} for a dose of {dose:g}"
+    if "price_per_dose" not in i:
+        sys.exit(f"{i['name']}: needs price + units + unit_amount + dose (or price_per_dose and dose_fit)")
+    fit = i.get("dose_fit") or ("exact" if i.get("dose_matches") else "over")
+    if fit not in DOSE_FIT_SCORE:
+        sys.exit(f"{i['name']}: dose_fit must be exact / split / over, not {fit!r}")
+    ppd = i["price_per_dose"]
+    if price is not None and i.get("price") and price != i["price"]:
+        ppd = ppd * price / i["price"]
+    return fit, ppd, "manual"
+
+
+def prepare(items):
+    """Adds computed _fit, _ppd, _note and (on sale) _ppd_regular to the products."""
+    for i in items:
+        fit, ppd, note = price_and_fit(i, i.get("price"))
+        i["_fit"], i["_ppd"], i["_note"] = fit, ppd, note
+        reg = i.get("regular_price")
+        if reg and i.get("price") and reg > i["price"] + EPS:
+            i["_ppd_regular"] = price_and_fit(i, reg)[1]
+            i["_sale"] = 1 - i["price"] / reg
+    return items
+
+
+# ---------- evidence level ----------
+
+def effective_level(i, year):
+    """Level adjusted for one-off test age: > 5 years — D, 3–5 years — flagged."""
+    lv = i["level"]
+    ty = i.get("test_year")
+    if ty and lv in "ABC":
+        age = year - ty
+        if age > TEST_EXPIRED:
+            return "D", f"test {ty} older than {TEST_EXPIRED} years — level {lv} → D"
+        if age > TEST_STALE:
+            return lv, f"test {ty} is stale ({age} years)"
+    return lv, None
+
+
+# ---------- brand ----------
+
+def unchecked_penalties(b):
+    return [f for f in PENALTY_FIELDS if b.get(f) is None]
+
+
+def brand_score(b, year):
+    """Brand score 0–100 and flags. No data on positives = no points; null penalty = unchecked."""
+    founded = b.get("founded")
+    age = (year - founded) if founded else None
+    history = 20 if age is not None and age >= 10 else 10 if age is not None and age >= 5 else 0
+    cert = b.get("independent_cert") or "none"
+    if cert not in CERT_SCORE:
+        sys.exit(f"independent_cert must be nsf_usp / lab_pass / informed / none, not {cert!r}")
+    serious = b.get("serious_fda")
+    if serious is not None and serious not in SERIOUS_PENALTY:
+        sys.exit(f"serious_fda must be none / old / recent / null, not {serious!r}")
+    plus = history + CERT_SCORE[cert] + (15 if b.get("gmp_third_party") else 0) \
+        + (10 if b.get("manufacturer_disclosed") else 0) + (25 if b.get("public_coa") else 0)
+    minus = SERIOUS_PENALTY.get(serious or "none", 0) + (30 if b.get("failed_independent_test") else 0) \
+        + (15 if b.get("prop65_actions") else 0)
+    verifiable = cert != "none" or b.get("gmp_third_party") or b.get("manufacturer_disclosed") \
+        or b.get("public_coa")
+    flags = []
+    if age is None:
+        flags.append("age unknown")
+    elif age < 5:
+        flags.append(f"young brand ({age} years)")
+    if not verifiable:
+        flags.append("unverifiable: no certificates, manufacturer or COA")
+    unchecked = unchecked_penalties(b)
+    if unchecked:
+        flags.append("penalties unchecked: " + ", ".join(unchecked))
+    return clip(plus - minus), age, flags
+
+
+def stale_check(b, today):
+    """Days since the brand was checked (None — no date)."""
+    c = b.get("checked")
+    if not c:
+        return None
+    try:
+        return (today - datetime.date.fromisoformat(c)).days
+    except ValueError:
+        sys.exit(f"checked must be a YYYY-MM-DD date, not {c!r}")
+
+
+# ---------- reviews: rating floor, complaints, low-review share ----------
+
+def rating_floor(items):
+    """Splits products into (kept, excluded): rated below 4.0 with 100+ reviews are excluded."""
+    keep, out = [], []
+    for i in items:
+        bad = i["rating"] < RATING_FLOOR - EPS and i["reviews"] >= RATING_FLOOR_MIN_REVIEWS
+        (out if bad else keep).append(i)
+    return keep, out
+
+
+def complaint_penalty(i):
+    """(penalty for the Reviews score, flags). Uses complaint_themes or the old complaints_penalty."""
+    themes = i.get("complaint_themes")
+    if themes is None:
+        return float(i.get("complaints_penalty", 0)), []
+    unknown = set(themes) - set(SERIOUS_THEMES) - set(MINOR_THEMES)
+    if unknown:
+        sys.exit(f"{i['name']}: unknown complaint themes {sorted(unknown)}; "
+                 f"allowed: {', '.join(SERIOUS_THEMES + MINOR_THEMES)}")
+    serious = sum(SERIOUS_BASE + SERIOUS_STEP * (c - THEME_MIN)
+                  for t, c in themes.items() if t in SERIOUS_THEMES and c >= THEME_MIN)
+    minor = sum(MINOR_BASE + MINOR_STEP * (c - THEME_MIN)
+                for t, c in themes.items() if t in MINOR_THEMES and c >= THEME_MIN)
+    flags = [f"{t} ×{c} — MANUAL REVIEW: ask the user whether to keep it in the top"
+             for t, c in themes.items() if t in SERIOUS_THEMES and c >= SERIOUS_MANUAL]
+    return min(serious, SERIOUS_CAP) + min(minor, MINOR_CAP), flags
+
+
+def low_share(i):
+    lt = i.get("low_reviews_total")
+    return lt / i["reviews"] if lt is not None and i["reviews"] else None
+
+
+# ---------- criteria and ranking ----------
+
+def brand_representatives(items):
+    """One version per brand — the one with most reviews (for the C and m baselines)."""
+    best = {}
+    for i in items:
+        b = brand_of(i)
+        if b not in best or i["reviews"] > best[b]["reviews"]:
+            best[b] = i
+    return list(best.values())
+
+
+def has_prop65(i):
+    return bool(i.get("prop65", i.get("prop65_shown", False)))
+
+
+def new_product_flag(i, today):
+    """Flag for products with a short history: doesn't change scores, but must be mentioned in
+    the output if the product is in the top 3. The Bayesian rating pulls such products to the
+    mean, but a quality certificate can lift them to the top before buyer complaints accumulate."""
+    reasons = []
+    if i["reviews"] < NEW_PRODUCT_REVIEWS:
+        reasons.append(f"reviews: {i['reviews']}")
+    fa = i.get("first_available")
+    if fa:
+        try:
+            y, mth = (int(x) for x in fa.split("-")[:2])
+        except ValueError:
+            sys.exit(f"{i['name']}: first_available must be YYYY-MM, not {fa!r}")
+        months = (today.year - y) * 12 + today.month - mth
+        if months < NEW_PRODUCT_MONTHS:
+            reasons.append(f"on iHerb {months} mo.")
+    return ", ".join(reasons)
+
+
+def criteria(items, brands, year, price_key="_ppd"):
+    # Price and review baselines use products without Prop 65 only, so products at the end
+    # of the top don't change the others' scores and order.
+    base = [i for i in items if not has_prop65(i)] or items
+    pmin = min(i.get(price_key, i["_ppd"]) for i in base)
+    reps = brand_representatives(base)
+    c_mean = statistics.mean(i["rating"] for i in reps)
+    m = statistics.median(i["reviews"] for i in reps)
+    out = []
+    for i in items:
+        b = brand_of(i)
+        bdata = dict(brands.get(b, {}))
+        if not brands and i.get("brand_prop65_other"):
+            bdata["prop65_actions"] = True
+        bscore, _, _ = brand_score(bdata, year)
+        lv, _ = effective_level(i, year)
+        quality = clip(LEVEL_SCORE[lv] + 5 * i.get("extra_confirmations", 0))
+        comp = (40 if i.get("reference_raw") else 0) + (30 if i.get("clean_excipients") else 0) \
+            + DOSE_FIT_SCORE[i["_fit"]]
+        ppd = i.get(price_key, i["_ppd"])
+        price = 100 * pmin / ppd
+        v = i["reviews"]
+        r_star = (v * i["rating"] + m * c_mean) / (v + m) if (v + m) else c_mean
+        rev = clip((r_star - 4.0) * 100 - complaint_penalty(i)[0])
+        out.append({"name": i["name"], "brand": b, "quality": quality, "brand_score": bscore,
+                    "composition": clip(comp), "price": clip(price), "reviews": rev, "r_star": r_star,
+                    "prop65": has_prop65(i), "ppd": ppd, "fit": i["_fit"], "note": i["_note"],
+                    "level": lv})
+    return out
+
+
+KEYMAP = {"quality": "quality", "brand": "brand_score", "composition": "composition",
+          "price": "price", "reviews": "reviews"}
+
+
+def total(row, w):
+    return sum(row[KEYMAP[k]] * w[k] for k in w) / 100
+
+
+def rank(rows, w):
+    """Places by brand: all products without Prop 65 first, then with Prop 65 (by score within).
+    A brand's place is set by its first version in this order; other versions share its row."""
+    ordered = sorted(rows, key=lambda r: (not r["prop65"], total(r, w), r["quality"], r["brand_score"]),
+                     reverse=True)
+    places, index = [], {}
+    for r in ordered:
+        b = r["brand"]
+        if b in index:
+            places[index[b]]["others"].append(r)
+        else:
+            index[b] = len(places)
+            places.append({"best": r, "others": []})
+    return places
+
+
+def weights_for(items, year):
+    # Like the price and review baselines, the weights decision uses products without Prop 65:
+    # otherwise a lone A product at the end of the top would change the weights for everyone.
+    base = [i for i in items if not has_prop65(i)] or items
+    no_a = not any(effective_level(i, year)[0] == "A" for i in base)
+    return (NO_A_WEIGHTS if no_a else BASE_WEIGHTS), no_a
+
+
+def near_ties(ranked, w):
+    out = []
+    for k in TIE_BOUNDARIES:
+        if len(ranked) > k:
+            a, b = ranked[k - 1]["best"], ranked[k]["best"]
+            if a["prop65"] == b["prop65"] and total(a, w) - total(b, w) < TIE_GAP:
+                out.append((k, a["brand"], b["brand"], total(a, w), total(b, w)))
+    return out
+
+
+# ---------- modes ----------
+
+def shortlist(rows, w, n):
+    rest = {k: v for k, v in w.items() if k != "brand"}
+    s = sum(rest.values())
+    w0 = {k: v * 100 / s for k, v in rest.items()}
+    w0["brand"] = 0
+    ranked = rank(rows, w0)
+    print("Finalists without the Brand criterion (weights "
+          + ", ".join(f"{NAMES[k]} {v:.0f}" for k, v in w0.items() if v) + "):")
+    for i, p in enumerate(ranked, 1):
+        mark = "" if i <= n else "   (outside the list)"
+        print(f"  {i:>2}. {p['best']['brand']} — {p['best']['name']} — {total(p['best'], w0):.1f}{mark}")
+    print(f"\nCollect brand data for the first {n} (from the brand database first), then run without --shortlist.")
+
+
+def compare(rows, w, a, b):
+    ranked = rank(rows, w)
+    best = {p["best"]["brand"].lower(): (n, p["best"]) for n, p in enumerate(ranked, 1)}
+    pa, pb = best.get(a.lower()), best.get(b.lower())
+    if not pa or not pb:
+        sys.exit(f"No brand: {a if not pa else b}. Available: {', '.join(p['best']['brand'] for p in ranked)}")
+    (na, ra), (nb, rb) = pa, pb
+    print(f"#{na} {ra['brand']} ({ra['name']}) — {total(ra, w):.2f}")
+    print(f"#{nb} {rb['brand']} ({rb['name']}) — {total(rb, w):.2f}")
+    print(f"\n{'Criterion':12} | {'A':>5} | {'B':>5} | wt  | contribution to A − B")
+    for k in w:
+        x, y = ra[KEYMAP[k]], rb[KEYMAP[k]]
+        print(f"{NAMES[k]:12} | {x:5.1f} | {y:5.1f} | {w[k]:3} | {(x - y) * w[k] / 100:+6.2f}")
+    print(f"{'Total':12} |       |       |     | {total(ra, w) - total(rb, w):+6.2f}")
+    print(f"\nPrice per dose: A ${ra['ppd']:.3f} ({ra['fit']}, {ra['note']}); "
+          f"B ${rb['ppd']:.3f} ({rb['fit']}, {rb['note']})")
+
+
+def sale_check(items, brands, year, w, ranked):
+    """How the top 10 changes if products on sale are priced at their regular price."""
+    sale = [i for i in items if "_ppd_regular" in i]
+    if not sale:
+        return
+    rows_reg = criteria(items, brands, year, price_key="_ppd_regular")
+    ranked_reg = rank(rows_reg, w)
+    top = [p["best"]["brand"] for p in ranked[:10]]
+    top_reg = [p["best"]["brand"] for p in ranked_reg[:10]]
+    print("\nSales (sale price vs regular):")
+    for i in sale:
+        b = brand_of(i)
+        place = top.index(b) + 1 if b in top else None
+        place_reg = top_reg.index(b) + 1 if b in top_reg else None
+        status = ("stays in the top without the sale" if place and place_reg else
+                  "IN THE TOP ONLY THANKS TO THE SALE — say so in the output" if place else "outside the top either way")
+        print(f"  {i['name']}: −{i['_sale']:.0%}; place {place or '—'} → {place_reg or '—'} at regular price; {status}")
+    if top[0] != top_reg[0]:
+        print(f"  Leader at regular prices — {top_reg[0]} (now {top[0]}) — say so in the output.")
+
+
+def complaints_report(items, ranked):
+    """Complaints of finalists: 1–3★ share vs the category, confirmed themes, penalty, flags."""
+    by_name = {i["name"]: i for i in items}
+    top = [p["best"]["name"] for p in ranked[:12]]
+    shares = [low_share(i) for i in items if low_share(i) is not None]
+    med = statistics.median(shares) if len(shares) >= 3 else None
+    lines, missing = [], []
+    for n, name in enumerate(top, 1):
+        i = by_name[name]
+        sh = low_share(i)
+        if "complaint_themes" not in i and "complaints_penalty" not in i:
+            missing.append(i.get("brand", name))
+        pen, flags = complaint_penalty(i)
+        themes = i.get("complaint_themes") or {}
+        parts = [f"#{n} {name[:40]}"]
+        if sh is not None:
+            high = sh >= LOW_SHARE_MIN and (med is None or sh >= LOW_SHARE_FLAG * med)
+            parts.append(f"1–3★ {sh:.1%}" + (" HIGH — say so in the output" if high else ""))
+        if themes:
+            parts.append("themes " + ", ".join(f"{t} {c}" for t, c in sorted(themes.items(), key=lambda x: -x[1])))
+        if i.get("low_reviews_read") is not None:
+            parts.append(f"read {i['low_reviews_read']}")
+        if pen:
+            parts.append(f"penalty −{pen:g}")
+        parts += flags
+        if len(parts) > 1:
+            lines.append("  " + " | ".join(parts))
+    if lines or missing:
+        print("\nComplaints (top 12" + (f"; median 1–3★ share {med:.1%}" if med is not None else "") + "):")
+        for l in lines:
+            print(l)
+        if missing:
+            print("  Reviews not read yet: " + ", ".join(missing) + " — read them or mark «отзывы не просмотрены».")
+
+
+def parse_args(argv):
+    opts = {"year": None, "shortlist": None, "compare": None}
+    pos, k = [], 0
+    while k < len(argv):
+        a = argv[k]
+        if a == "--year":
+            opts["year"] = int(argv[k + 1]); k += 2
+        elif a == "--shortlist":
+            try:
+                opts["shortlist"] = int(argv[k + 1])
+            except (IndexError, ValueError):
+                sys.exit("--shortlist needs a number, e.g. --shortlist 15")
+            k += 2
+        elif a == "--compare":
+            if k + 2 >= len(argv):
+                sys.exit('--compare needs two brands: --compare "Thorne" "Nutricost"')
+            opts["compare"] = (argv[k + 1], argv[k + 2]); k += 3
+        else:
+            pos.append(a); k += 1
+    if not pos:
+        sys.exit(__doc__)
+    if len(pos) > 1 and opts["year"] is None:
+        opts["year"] = int(pos[1])
+    return pos[0], opts
+
+
+def main():
+    path, opts = parse_args(sys.argv[1:])
+    data = json.load(open(path, encoding="utf-8"))
+    today = datetime.date.today()
+    if isinstance(data, dict) and data.get("date"):
+        today = datetime.date.fromisoformat(data["date"])
+    year = opts["year"] or today.year
+
+    if isinstance(data, list):
+        items, brands = data, {}
+    else:
+        items, brands = data["items"], data.get("brands", {})
+    items, floored = rating_floor(items)
+    if floored:
+        print("Excluded by the rating floor (< 4.0 with 100+ reviews) — list them in exclusions: "
+              + "; ".join(f"{i['name']} ({i['rating']}, {i['reviews']} reviews)" for i in floored) + "\n")
+    if not items:
+        sys.exit("No products left after the rating floor.")
+    prepare(items)
+
+    if opts["shortlist"] is not None:
+        w, _ = weights_for(items, year)
+        shortlist(criteria(items, {}, year), w, opts["shortlist"])
+        return
+
+    if isinstance(data, list):
+        print("WARNING: no brands section — Brand = 0 for everyone. Collect brand data.\n")
+    else:
+        missing = sorted({brand_of(i) for i in items} - set(brands))
+        if missing:
+            print(f"WARNING: no brand data for {', '.join(missing)} — their Brand = 0.\n")
+
+    rows = criteria(items, brands, year)
+    w, no_a = weights_for(items, year)
+
+    if opts["compare"]:
+        compare(rows, w, *opts["compare"])
+        return
+
+    ranked = rank(rows, w)
+    print("Weights:", w, "(no level A — weights redistributed)" if no_a else "")
+    print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | $/dose")
+
+    def line(prefix, r):
+        name = ("⚠P65 " if r["prop65"] else "") + r["name"]
+        print(f"{prefix:>2} | {name[:38]:38} | {r['quality']:3.0f} | {r['brand_score']:5.0f} | "
+              f"{r['composition']:4.0f} | {r['price']:4.0f} | {r['reviews']:3.0f} ({r['r_star']:.2f}) | "
+              f"{total(r, w):5.1f} | ${r['ppd']:.3f} {r['fit']}, {r['note']}")
+
+    for n, p in enumerate(ranked, 1):
+        line(n, p["best"])
+        for o in p["others"]:
+            line("↳", o)
+
+    base_top3 = [p["best"]["brand"] for p in ranked[:3]]
+    print("\nRobustness (weight ±10, taken from price):")
+    stable = True
+    for crit in ("quality", "brand"):
+        for d in (-10, 10):
+            if w[crit] + d < 0 or w["price"] - d < 0:
+                continue
+            w2 = dict(w, **{crit: w[crit] + d, "price": w["price"] - d})
+            top3 = [p["best"]["brand"] for p in rank(rows, w2)[:3]]
+            changed = top3[0] != base_top3[0] or set(top3) != set(base_top3)
+            stable &= not changed
+            print(f"  {NAMES[crit].lower()} {w2[crit]}, price {w2['price']}: leader {top3[0]}; "
+                  f"top 3 {'changes: ' + ', '.join(top3) if changed else 'same'}")
+    print("Result: ranking is robust" if stable else "Result: leader/top 3 depend on weights — say so in the output")
+
+    for k, a, b, ta, tb in near_ties(ranked, w):
+        print(f"Near tie at the {k}/{k + 1} boundary: {a} {ta:.2f} and {b} {tb:.2f} — say so in the output.")
+
+    sale_check(items, brands, year, w, ranked)
+
+    tests = [(i["name"], effective_level(i, year)[1]) for i in items if effective_level(i, year)[1]]
+    if tests:
+        print("\nTest age:")
+        for name, msg in tests:
+            print(f"  {name}: {msg}")
+
+    top12 = [p["best"]["brand"] for p in ranked[:12]]
+    todo = [(b, unchecked_penalties(brands.get(b, {}))) for b in top12]
+    todo = [(b, u) for b, u in todo if u]
+    if todo and brands:
+        print("\nUNCHECKED penalties for top-12 brands (null = no penalty) — check and rescore:")
+        for b, u in todo:
+            print(f"  {b}: {', '.join(u)}")
+    stale = [(b, stale_check(brands.get(b, {}), today)) for b in top12 if b in brands]
+    old = [(b, d) for b, d in stale if d is not None and d > BRAND_CHECK_DAYS]
+    nodate = [b for b, d in stale if d is None]
+    if old:
+        print(f"\nBrand check older than {BRAND_CHECK_DAYS} days — recheck: "
+              + ", ".join(f"{b} ({d} days)" for b, d in old))
+    if nodate:
+        print("No check date (checked): " + ", ".join(nodate))
+
+    print("\nBrands:")
+    for b in sorted({brand_of(i) for i in items}):
+        s, age, flags = brand_score(brands.get(b, {}), year)
+        print(f"  {b}: {s:.0f}" + (f", {age} years" if age is not None else "") +
+              (f" — {'; '.join(flags)}" if flags else ""))
+    leader = ranked[0]["best"]["brand"]
+    _, _, lflags = brand_score(brands.get(leader, {}), year)
+    lflags = [f for f in lflags if not f.startswith("penalties")]
+    if lflags:
+        print(f"Leader {leader}: {'; '.join(lflags)} — say so in the output.")
+
+    newf = {i["name"]: new_product_flag(i, today) for i in items}
+    top3_new = [(p["best"]["brand"], newf[p["best"]["name"]]) for p in ranked[:3] if newf[p["best"]["name"]]]
+    other_new = [(n + 1, p["best"]["brand"], newf[p["best"]["name"]])
+                 for n, p in enumerate(ranked[3:10], 3) if newf[p["best"]["name"]]]
+    if top3_new:
+        print("\nNew products in the top 3 (short history — say so in the output): "
+              + "; ".join(f"{b} ({f})" for b, f in top3_new))
+    if other_new:
+        print("New products in places 4–10: " + "; ".join(f"#{n} {b} ({f})" for n, b, f in other_new))
+
+    complaints_report(items, ranked)
+
+    lv = {}
+    for r in rows:
+        if r["brand"] not in lv or LEVEL_ORDER.index(r["level"]) < LEVEL_ORDER.index(lv[r["brand"]]):
+            lv[r["brand"]] = r["level"]
+    d_share = sum(1 for x in lv.values() if x == "D") / len(lv)
+    if d_share >= 0.6:
+        better = [b for b, x in lv.items() if x != "D"]
+        print(f"\nQuality barely distinguishable: level D for {d_share:.0%} of brands — brand and price decide the order. "
+              f"Say so in the output. Better product data: {', '.join(better) if better else 'nobody'}.")
+
+
+if __name__ == "__main__":
+    main()
