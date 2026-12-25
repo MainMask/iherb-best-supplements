@@ -322,6 +322,59 @@ class Omega3RegressionTest(unittest.TestCase):
         self.assertEqual(order[-2:], ["BPN", "Legion"])  # Prop 65 on iHerb — at the end
 
 
+    def test_high_oxidation_moves_davinci_behind_fresher_oils(self):
+        with open(os.path.join(FIXTURES, "omega3-2026-12.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        measured = {"DaVinci": 17.5, "OmegaVia": 7.4, "Barlean's": 7.34}  # IFOS lot reports, December 2026
+        for i in data["items"]:
+            if i["brand"] in measured:
+                i["totox"] = measured[i["brand"]]
+        items = score.prepare(data["items"])
+        w, _ = score.weights_for(items, 2026)
+        order = [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
+        self.assertEqual(order[5:8], ["OmegaVia", "Barlean's", "DaVinci"])
+
+
+class OxidationTest(unittest.TestCase):
+    def test_only_above_fifteen(self):
+        pen = [score.oxidation_penalty(item("X", "X", "A", 1, 1, **k)) for k in
+               ({}, {"totox": None}, {"totox": 5.2}, {"totox": 15}, {"totox": 17.5})]
+        self.assertEqual(pen, [0, 0, 0, 0, 10])
+
+    def test_lowers_quality(self):
+        rows = score.criteria(score.prepare([item("A", "A", "A", 30, 300), item("B", "B", "A", 30, 300, totox=17.5)]),
+                              {}, 2026)
+        self.assertEqual([r["quality"] for r in rows], [90, 80])
+
+
+class PriceDateTest(unittest.TestCase):
+    today = datetime.date(2026, 12, 25)
+
+    def flag(self, **k):
+        return score.price_date_flag(item("X", "X", "A", 1, 1, **k), self.today)
+
+    def test_flags(self):
+        self.assertIsNone(self.flag(price_date="2026-12-25"))
+        self.assertIsNone(self.flag(price_date="2026-12-11"))
+        self.assertIn("61 days old", self.flag(price_date="2026-10-25"))
+        self.assertEqual(self.flag(), "no price_date")
+
+    def test_wrong_format_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.flag(price_date="25.12.2026")
+
+
+class NearTieTest(unittest.TestCase):
+    def ties(self, gap):
+        w = {"quality": 100}
+        places = [{"best": {"brand": b, "quality": q, "prop65": False}} for b, q in (("A", 70), ("B", 70 - gap))]
+        return score.near_ties(places, w)
+
+    def test_threshold(self):
+        self.assertTrue(self.ties(1.3))   # Theralogix vs Viva Naturals, December 2026
+        self.assertFalse(self.ties(1.6))
+
+
 class TheanineRegressionTest(unittest.TestCase):
     def test_order(self):
         with open(os.path.join(FIXTURES, "theanine-2026-12.json"), encoding="utf-8") as f:

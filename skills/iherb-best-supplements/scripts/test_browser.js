@@ -59,6 +59,21 @@ test('products: regional price, currency and stock', () => {
   assert.equal(ihProducts.offer([]).price, null);
 });
 
+const reg = load('registries.js');
+test('registries: FDA page that did not load is not "no letters"', () => {
+  assert.equal(reg.ihFDAok(true, '"Theralogix"', 'Theralogix'), true);
+  assert.equal(reg.ihFDAok(true, undefined, 'Theralogix'), false); // a block or error page
+  assert.equal(reg.ihFDAok(false, '"Theralogix"', 'Theralogix'), false);
+});
+test('registries: IFOS brand list is complete only when it stops growing', () => {
+  let s = { count: 0, idle: 0, done: false };
+  const run = (count, ticks) => { for (let i = 0; i < ticks; i++) s = reg.ihIFOSstep(s, count); };
+  run(0, 30); assert.equal(s.done, false); // nothing loaded yet
+  run(264, 10); assert.equal(s.done, false);
+  run(447, 15); assert.equal(s.done, false);
+  run(447, 1); assert.equal(s.done, true);
+});
+
 const reviews = (chunks, normal) => {
   const ss = normal ? { ihReviewsNormal: normal } : {};
   return load('reviews.js', { sessionStorage: ss, location: { pathname: '/r/x/1' },

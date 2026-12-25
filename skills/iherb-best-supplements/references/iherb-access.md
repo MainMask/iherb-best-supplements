@@ -37,7 +37,8 @@ If the region isn't US, open the products on its site in the browser (am.iherb.c
 ## USD prices (region US)
 If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
 1. Category page 1 on www.iherb.com via the fetcher.
-2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in "Prices as of".
+2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in "Prices as of". Put the date into `price_date` (a live page — today).
+   A copy older than 14 days isn't enough for a finalist: open the page of another package size of the same product — it lists the prices of all sizes and may be live (no copy date in the response). In December 2026 the October copy of Sports Research fish oil ×180 showed $56.62 while the live ×60 and ×120 pages showed $78.97 for it; the old price would have made it the leader. Take the price from the newest page; no newer one — keep the old price with its date and name it in the output.
 3. Search results with a price on www.iherb.com.
 Don't guess the product page address: find it in search results. If results show only a regional iHerb page (ca., uk., etc.) or a mirror with the same ID (vitacost.com/products/…-{ID}), take the `/pr/{slug}/{ID}` path from it and open it on www.iherb.com.
 If USD can't be obtained, don't convert the regional price; mark it "≈" with the source and add it to manual review. Don't change the currency in site settings without the user's consent: they are the user's settings.

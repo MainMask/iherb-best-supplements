@@ -5,8 +5,10 @@
 //   on nsfsport.com/certified-products/search-results.php: ihNSF('creatine', 'Thorne|BUBS')
 //   on listings.nsf.org/certified-products-systems?q=NAME (wait 6 s): ihNSFlistings()
 //     — all NSF programs: Contents Certified (NSF/ANSI 173), Sport (306), GMP (455-2). One query per page load
-//   on certifications.nutrasource.ca/certified-products: ihIFOSload(), after 30–40 s ihIFOSbrands('carlson|viva'),
-//     then await ihIFOS('CRLL', 'omega|epa')  — IFOS lots with expiry dates and report links
+//   on certifications.nutrasource.ca/certified-products: ihIFOSload(), poll ihIFOSbrands('carlson|viva') until the
+//     first line says COMPLETE (1–2 minutes; before that brands are missing), then await ihIFOS('CRLL', 'omega|epa')
+//     — IFOS lots with expiry dates and report links
+// "NOT CHECKED" in the output means the page didn't answer as expected: it's not a zero, set null in data.json.
 // Search by both the brand and the legal entity / owner (Optimum Nutrition → Glanbia Performance Nutrition,
 // Nutricost → eSupplements, MegaFood → FoodState, NOW → NOW Health Group).
 // Output is stripped of characters that make the tool hide a line as "cookie data".
@@ -18,9 +20,10 @@
   // the violator — check by eye that it's this brand, not a similar name.
   window.ihP65 = async (company, years = 5) => {
     const u = '/prop65/60-day-notice-search-results?field_prop65_defendant_value=' + encodeURIComponent('"' + company + '"');
-    const h = await (await fetch(u)).text();
-    if (/no matching records/i.test(h)) return `${company}: 0`;
+    const r = await fetch(u); const h = await r.text();
+    if (r.ok && /no matching records/i.test(h)) return `${company}: 0`;
     const d = new DOMParser().parseFromString(h, 'text/html');
+    if (!r.ok || !d.querySelector('.views-row')) return `${company}: NOT CHECKED (page didn't load, status ${r.status})`;
     const now = new Date(); const min = new Date(now.getFullYear() - years, now.getMonth(), now.getDate());
     const rows = [...d.querySelectorAll('.views-row')].map((e) => e.textContent.replace(/\s+/g, ' '));
     const recent = rows.map((s) => {
@@ -35,10 +38,15 @@
 
   // FDA warning letters: full-text search in quotes, the table comes as HTML.
   // Letters for adulteration, banned ingredients, CGMP violations count; marketing-only letters don't.
+  window.ihFDAok = (ok, field, company) => !!ok && (field || '').includes(company);
   window.ihFDA = async (company) => {
     const u = '/inspections-compliance-enforcement-and-criminal-investigations/compliance-actions-and-activities/warning-letters?search_api_fulltext='
       + encodeURIComponent('"' + company + '"');
-    const d = new DOMParser().parseFromString(await (await fetch(u)).text(), 'text/html');
+    const r = await fetch(u); const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+    // With no letters the page has no table at all, as an error page does. A working page repeats the query in the search field.
+    if (!ihFDAok(r.ok, d.querySelector('[name="search_api_fulltext"]')?.getAttribute('value'), company)) {
+      return `${company}: NOT CHECKED (page didn't load, status ${r.status})`;
+    }
     const rows = [...d.querySelectorAll('table tbody tr')].map((r) => clean(r.textContent).slice(0, 160))
       .filter((s) => s && !/no matching|no data/i.test(s));
     return `${company}: ${rows.length}` + (rows.length ? '\n  ' + rows.slice(0, 6).join('\n  ') : '');
@@ -72,15 +80,27 @@
   };
 
   // IFOS registry (fish oils). The brand list loads on scrolling; brand and product pages are plain HTML.
+  // Loading is complete when the number of brands hasn't grown for 15 ticks (about 14 s); then scrolling stops,
+  // otherwise it slows down the requests of ihIFOS.
+  window.ihIFOSstep = (s, count) => {
+    const idle = count > 0 && count === s.count ? s.idle + 1 : 0;
+    return { count, idle, done: idle >= 15 };
+  };
+  const brandLinks = () => new Set([...document.querySelectorAll('a[href*="brand?id="]')].map((a) => a.href.split('id=')[1])).size;
   window.ihIFOSload = () => {
     clearInterval(window.ihIFOSt);
-    window.ihIFOSt = setInterval(() => { window.scrollTo(0, document.body.scrollHeight); setTimeout(() => window.scrollBy(0, -600), 300); }, 900);
-    return 'loading: poll ihIFOSbrands()';
+    window.ihIFOSs = { count: 0, idle: 0, done: false };
+    window.ihIFOSt = setInterval(() => {
+      window.ihIFOSs = ihIFOSstep(window.ihIFOSs, brandLinks());
+      if (window.ihIFOSs.done) { clearInterval(window.ihIFOSt); return; }
+      window.scrollTo(0, document.body.scrollHeight); setTimeout(() => window.scrollBy(0, -600), 300);
+    }, 900);
+    return 'loading: poll ihIFOSbrands() until COMPLETE';
   };
   window.ihIFOSbrands = (re = '.') => {
     const m = {};
     document.querySelectorAll('a[href*="brand?id="]').forEach((a) => { const n = a.textContent.trim(); if (n) m[a.href.split('id=')[1]] = n; });
-    return [`${Object.keys(m).length} brands loaded`, ...Object.entries(m).filter(([, n]) => new RegExp(re, 'i').test(n)).map(([k, n]) => `${k} ${n}`)];
+    return [`${Object.keys(m).length} brands, ${window.ihIFOSs?.done ? 'COMPLETE' : 'STILL LOADING: a missing brand means nothing yet'}`, ...Object.entries(m).filter(([, n]) => new RegExp(re, 'i').test(n)).map(([k, n]) => `${k} ${n}`)];
   };
   window.ihIFOS = async (brandId, productRe = '.') => {
     const page = async (u) => new DOMParser().parseFromString(await (await fetch(u)).text(), 'text/html');

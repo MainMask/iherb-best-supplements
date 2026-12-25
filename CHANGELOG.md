@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0 — 2026-12-25
+
+After a second test run on omega-3. The frozen creatine, L-theanine and omega-3 tops don't change; with measured oxidation filled in, DaVinci drops from 6th to 8th in omega-3.
+
+Scoring:
+- Oils: `totox` from the latest lot report. Above 15 (IFOS limit 19.5) Quality loses 10 points.
+- A near tie is a gap under 1.5 points (was 0.5). Scores don't change.
+
+Rules:
+- Prices: `price_date` for every product. A price from a copy older than 14 days is confirmed on the page of another package size; the script flags old and undated prices in the top 12.
+- `public_coa`: a link to IFOS or NSF reports of the scored product no longer counts in Brand, it's already in Quality.
+- Consumer Reports verdicts count as level C, like ConsumerLab and Labdoor.
+- Vitamin E in an oil is an antioxidant unless the product name promises it.
+- Test fixtures are never a source of brand or product data.
+
+Fixes in `registries.js`:
+- IFOS: the brand list says COMPLETE or STILL LOADING, and scrolling stops by itself. Before, a list of 264 of 447 brands looked finished.
+- FDA and California AG: a page that didn't load gives NOT CHECKED instead of 0.
+
 ## 1.3.2 — 2026-12-25
 
 The scoring doesn't change.
