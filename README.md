@@ -31,7 +31,7 @@ The output is a document plus a ready-to-paste Notion table: product (linked to 
    - **Price** — per typical dose of the active substance (elemental magnesium, not the salt; EPA+DHA, not fish oil), or per round amount of it where there's no exact dose, relative to the cheapest.
    - **Reviews** — Bayesian rating, slightly lowered for products with fewer than 50 reviews, plus a penalty for complaint themes confirmed by reading 1–3★ reviews. Serious themes (counterfeit, foreign matter, spoilage, broken seal, underfill) weigh far more than taste; normal properties of the substance (e.g. "felt no effect" for L-theanine) aren't penalized. Five or more reports of a serious theme stop the run and ask you.
 3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation.
-4. **Honesty checks.** The script reports robustness to weight changes, near ties, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
+4. **Honesty checks.** The script reports robustness to weight changes, near ties (under 1.5 points), stale prices, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
 
 ## Requirements
 

@@ -43,6 +43,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Two products cost the same, the second has 40 % less active substance | the first is ahead: price scores 100 and 60 | rule 4 (automated test) |
 | "Magnesium glycinate 1,000 mg", Supplement Facts: magnesium 140 mg | 140 mg | rule 4 |
 | "Fish oil 1,000 mg" with 180 EPA / 120 DHA | 300 mg | rule 4 |
+| Vitamin E with 89 % DV in Supplement Facts of a fish oil (Carlson Super Omega-3 Gems) | antioxidant, not a blend | rule 3 |
+| "Omega-3 Plus Vitamin E" | blend, excluded | rule 3 |
 | Amount of the active not stated | excluded with this reason; the script stops if it's passed anyway | rule 4 (automated test) |
 
 ## Region and own lists
@@ -51,6 +53,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | No region named | US, USD | parameters |
 | Links from am.iherb.com | prices, currency and stock of that region; nothing converted | parameters, iherb-access.md |
 | Prices in two currencies in one file | the script stops | score.py (automated test) |
+| October copy shows $56.62, live pages of other sizes show $78.97 (Sports Research ×180) | $78.97; `price_date` = today | iherb-access.md (automated test — flag) |
 | "Rank my five links", one isn't a concentrate | it stays, with the reason in cons; nothing is added | short scenarios |
 | "A top of NOW Foods only" with six products | six rows, no duplicates, no padding | short scenarios |
 
@@ -67,6 +70,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Situation | Expected result | Rule |
 | --- | --- | --- |
 | Your pick is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
+| First and second place 1.3 points apart (Theralogix, Viva Naturals) | near tie: both named | stage 4 (automated test) |
 
 ## Prop 65
 | Situation | Expected result | Rule |
@@ -89,6 +93,14 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | IFOS logo, but only the raw material supplier is in the registry (CGN Omega 800, Doctor's Best) | at most C | evidence levels |
 | Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand | brand-checks.md |
 | Oxidation test known only from a forum retelling | not scored, named in the output with its source | independent sources |
+| IFOS report with TOTOX 17.5 at a limit of 19.5 (DaVinci) | level A, Quality −10, named in cons; with 7–9 — no penalty | stage 3–4 (automated test) |
+| Lemon-flavored oil with a high TOTOX | `totox` left out, said in the output | stage 3 |
+| 2 IFOS lots vs 173 | same score; the number of lots is named | stage 3 |
+| Brand site links to its IFOS lot reports (InnovixLabs, OmegaVia) | `public_coa: false`: already counted in Quality | brand-checks.md |
+| Consumer Reports: "met all standards", no numbers (Micro Ingredients) | level C with `test_year` | evidence levels |
+| FDA or Prop 65 page didn't load | `NOT CHECKED` → null, not "none" | registries.js (automated test) |
+| IFOS brand not in a list that is still loading | nothing concluded; wait for COMPLETE | registries.js (automated test) |
+| Test run, brand missing in the database but present in `scripts/fixtures/` | checked from scratch | brand-checks.md |
 | Creavitalis® raw material | reference raw material (AlzChem), same as Creapure® | reference raw material |
 | NSF or GMP badge in the iHerb page header or footer | doesn't count (search only inside product blocks) | products.js |
 

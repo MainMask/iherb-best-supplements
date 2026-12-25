@@ -24,12 +24,17 @@ data.json:
       "test_year": 2023,             # year of the one-off test behind the level (ConsumerLab,
                                      # Labdoor, COA); omit for current NSF / USP certificates
       "extra_confirmations": 0,      # extra independent confirmations for the product (+5 each)
+      "totox": 5.2,                  # oils only, optional: total oxidation from the latest lot report of this
+                                     # product. Above 15 the Quality score loses 10; omit if there is no
+                                     # report or a flavor makes a high value unreliable (SKILL.md)
       "reference_raw": true,         # reference raw material (Creapure®, Suntheanine® …)
       "clean_excipients": true,      # no unnecessary excipients
 
       # Price — raw data; the script computes dose fit and $ per dose itself:
       "price": 21.99,                # current price of the size, no promo codes or in-cart discounts
       "regular_price": 21.99,        # regular price without a sale (if the page shows a discount)
+      "price_date": "2026-12-12",    # date of the page copy the price comes from (today for a live page);
+                                     # the script flags top-12 prices without a date or older than 14 days
       "units": 90,                   # units (capsules, tablets) per package;
                                      # for powder — total substance in the same units as the dose
       "unit_amount": 150,            # ACTIVE substance per unit from Supplement Facts (mg), not the
@@ -120,7 +125,10 @@ CERT_SCORE = {"nsf_usp": 30, "lab_pass": 15, "informed": 15, "none": 0}
 SERIOUS_PENALTY = {"none": 0, "old": 20, "recent": 40}
 PENALTY_FIELDS = ("serious_fda", "failed_independent_test", "prop65_actions")
 
-TIE_GAP = 0.5               # "near tie" at place boundaries
+TIE_GAP = 1.5               # "near tie" at place boundaries: a smaller gap is within the method's precision
+TOTOX_HIGH = 15             # oils: total oxidation above this (IFOS limit 19.5) lowers Quality...
+TOTOX_PENALTY = 10          # ...by this much; one lot's number, so there are no finer steps
+PRICE_STALE_DAYS = 14       # price from an older page copy — flagged
 TIE_BOUNDARIES = (1, 3, 10)
 TEST_STALE = 3              # test older than 3 years — flagged stale
 TEST_EXPIRED = 5            # older than 5 years — level D
@@ -218,6 +226,24 @@ def effective_level(i, year):
         if age > TEST_STALE:
             return lv, f"test {ty} is stale ({age} years)"
     return lv, None
+
+
+def oxidation_penalty(i):
+    """A certificate says only "within the limit": an oil close to it isn't as good as a fresh one."""
+    t = i.get("totox")
+    return TOTOX_PENALTY if t is not None and t > TOTOX_HIGH else 0
+
+
+def price_date_flag(i, today):
+    """Warning about the date of the price, or None."""
+    d = i.get("price_date")
+    if not d:
+        return "no price_date"
+    try:
+        age = (today - datetime.date.fromisoformat(d)).days
+    except ValueError:
+        sys.exit(f"{i['name']}: price_date must be YYYY-MM-DD, not {d!r}")
+    return f"price from {d} ({age} days old)" if age > PRICE_STALE_DAYS else None
 
 
 # ---------- brand ----------
@@ -358,7 +384,7 @@ def criteria(items, brands, year, price_key="_ppd"):
             bdata["prop65_actions"] = True
         bscore, _, _ = brand_score(bdata, year)
         lv, _ = effective_level(i, year)
-        quality = clip(LEVEL_SCORE[lv] + 5 * i.get("extra_confirmations", 0))
+        quality = clip(LEVEL_SCORE[lv] + 5 * i.get("extra_confirmations", 0) - oxidation_penalty(i))
         comp = (40 if i.get("reference_raw") else 0) + (30 if i.get("clean_excipients") else 0) \
             + DOSE_FIT_SCORE[i["_fit"]]
         ppd = i.get(price_key, i["_ppd"])
@@ -623,6 +649,19 @@ def main():
         line(n, p["best"])
         for o in p["others"]:
             line("↳", o)
+
+    by_name = {i["name"]: i for i in items}
+    top12 = [by_name[p["best"]["name"]] for p in ranked[:12]]
+    dated = [(i["name"], price_date_flag(i, today)) for i in top12]
+    if any(f for _, f in dated):
+        print("\nPrice dates (top 12) — confirm on the live page of another package size (iherb-access.md):")
+        for name, f in dated:
+            if f:
+                print(f"  {name}: {f}")
+    oxidized = [i for i in items if oxidation_penalty(i)]
+    if oxidized:
+        print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}, Quality −{TOTOX_PENALTY}) — say so in cons: "
+              + ", ".join(f"{i['name']} ({i['totox']:g})" for i in oxidized))
 
     base_top3 = [p["best"]["brand"] for p in ranked[:3]]
     print("\nRobustness (weight ±10, taken from price):")
