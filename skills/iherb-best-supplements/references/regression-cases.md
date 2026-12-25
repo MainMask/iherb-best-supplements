@@ -46,7 +46,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Recommendation
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| «Мой выбор» is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
+| Your pick is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
 
 ## Prop 65
 | Situation | Expected result | Rule |

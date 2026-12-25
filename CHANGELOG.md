@@ -16,7 +16,7 @@ Fixes:
 New rules:
 - One product — one row, in its largest package; gelatin, coating and flavor don't make a new product.
 - Units per dose: one or two — full score, three — less, four or more — none. Powder isn't affected.
-- «Мой выбор» is explained when it isn't first place.
+- "My pick" is explained when it isn't first place.
 - Consumer Reports among the independent sources.
 - Omega-3 preset; presets now have «Category specifics», and a new category always gets its own row.
 
