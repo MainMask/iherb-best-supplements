@@ -82,10 +82,10 @@ class CliTest(unittest.TestCase):
 class NotionBrandsTest(unittest.TestCase):
     def test_row_conversion(self):
         import notion_brands as nb
-        b = nb.row_to_brand({"Бренд": "Thorne", "date:Проверено:start": "2026-12-12", "Основан": 1984.0,
-                             "Сертификаты линейки": "nsf_usp", "GMP в реестре": "__YES__",
-                             "Производитель раскрыт": "__YES__", "Публичные COA": "__NO__", "FDA": "none",
-                             "Провал теста": "не проверено", "Prop 65 за 5 лет": "да"})
+        b = nb.row_to_brand({"Brand": "Thorne", "date:Checked:start": "2026-12-12", "Founded": 1984.0,
+                             "Line certificates": "nsf_usp", "GMP in registry": "__YES__",
+                             "Manufacturer disclosed": "__YES__", "Public COAs": "__NO__", "FDA": "none",
+                             "Failed test": "not checked", "Prop 65 in 5 years": "yes"})
         self.assertEqual(b["founded"], 1984)
         self.assertTrue(b["gmp_third_party"])
         self.assertFalse(b["public_coa"])
@@ -97,7 +97,44 @@ class NotionBrandsTest(unittest.TestCase):
 
     def test_unknown_fda_is_unchecked(self):
         import notion_brands as nb
-        self.assertIsNone(nb.row_to_brand({"FDA": "не проверено"})["serious_fda"])
+        self.assertIsNone(nb.row_to_brand({"FDA": "not checked"})["serious_fda"])
+
+
+class BrandMapTest(unittest.TestCase):
+    """A brand database whose property names and values are in another language."""
+    MAP = {"fields": {"brand": "Marke", "checked": "date:Datum:start", "founded": "Jahr", "independent_cert": "Zertifikate",
+                      "gmp_third_party": "GMP-Register", "manufacturer_disclosed": "Hersteller",
+                      "public_coa": "Analysen", "failed_independent_test": "Test", "prop65_actions": "P65"},
+           "values": {"ja": "yes", "nein": "no", "offen": "not checked"}}
+    ROW = {"Marke": "X", "date:Datum:start": "2026-12-12", "Jahr": 1990, "Zertifikate": "nsf_usp",
+           "GMP-Register": "__YES__", "Hersteller": "__NO__", "Analysen": "__NO__", "FDA": "offen",
+           "Test": "nein", "P65": "ja"}
+
+    def test_map(self):
+        import notion_brands as nb
+        b = nb.rows_to_brands([self.ROW], self.MAP)["X"]
+        self.assertEqual((b["founded"], b["serious_fda"], b["failed_independent_test"], b["prop65_actions"]),
+                         (1990, None, False, True))
+
+    def test_without_a_map_it_stops(self):
+        import notion_brands as nb
+        for mapping in (None, {"fields": self.MAP["fields"]}, {"fields": {"typo": "X"}}):
+            with self.assertRaises(SystemExit):
+                nb.rows_to_brands([self.ROW], mapping)
+
+
+class EnglishOnlyTest(unittest.TestCase):
+    def test_no_cyrillic_in_the_repository(self):
+        skill = os.path.dirname(os.path.dirname(SCRIPT))
+        repo = os.path.dirname(os.path.dirname(skill))
+        root = repo if os.path.exists(os.path.join(repo, "CHANGELOG.md")) else skill
+        bad = []
+        for folder, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
+            for f in files:
+                with open(os.path.join(folder, f), encoding="utf-8", errors="ignore") as fh:
+                    bad += [f"{f}:{n}" for n, line in enumerate(fh, 1) if any("\u0400" <= c <= "\u04ff" for c in line)]
+        self.assertEqual(bad, [])
 
 
 class DoseFitTest(unittest.TestCase):
@@ -220,12 +257,12 @@ class Prop65OrderTest(unittest.TestCase):
 def brand_to_row(name, b):
     """Reverse conversion — how a brand is stored in Notion (query_data_sources format)."""
     import notion_brands as nb
-    tri = {True: "да", False: "нет", None: "не проверено"}
+    tri = {True: "yes", False: "no", None: "not checked"}
     yes = lambda v: "__YES__" if v else "__NO__"  # noqa: E731
-    row = {"Бренд": name, nb.BRAND_FIELDS["checked"]: b["checked"],
+    row = {"Brand": name, nb.BRAND_FIELDS["checked"]: b["checked"],
            nb.BRAND_FIELDS["founded"]: float(b["founded"]) if b["founded"] else None,
            nb.BRAND_FIELDS["independent_cert"]: b["independent_cert"],
-           nb.BRAND_FIELDS["serious_fda"]: b["serious_fda"] or "не проверено",
+           nb.BRAND_FIELDS["serious_fda"]: b["serious_fda"] or "not checked",
            nb.BRAND_FIELDS["failed_independent_test"]: tri[b["failed_independent_test"]],
            nb.BRAND_FIELDS["prop65_actions"]: tri[b["prop65_actions"]]}
     for k in ("gmp_third_party", "manufacturer_disclosed", "public_coa"):

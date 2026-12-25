@@ -37,7 +37,7 @@ The output is a document plus a ready-to-paste Notion table: product (linked to 
 
 - **Claude with code execution** (claude.ai or Claude Code) — the scoring runs in Python 3, standard library only.
 - **Claude in Chrome** — strongly recommended. iHerb closes catalog pages 2+ and review texts to plain fetching; the bundled scripts in `scripts/browser/` read them in your own browser. Also used for the California AG, FDA and NSF registries.
-- **Notion connector** — optional: finds your existing notes and keeps a brand database («Supplement Brands») so brand checks aren't repeated every run. Nothing is written to Notion without your consent.
+- **Notion connector** — optional: finds your existing notes and keeps a brand database ("Supplement Brands") so brand checks aren't repeated every run. Nothing is written to Notion without your consent.
 - **PubMed connector** — optional, for the usage-note mode.
 
 ## Install
@@ -70,11 +70,11 @@ python3 skills/iherb-best-supplements/scripts/test_score.py
 node skills/iherb-best-supplements/scripts/test_browser.js
 ```
 
-The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip duplicate packages, and frozen creatine, L-theanine and omega-3 runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
+The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip, duplicate packages, and frozen creatine, L-theanine and omega-3 runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
 
 ## Limitations
 
-- **Prices.** iHerb redirects many countries to a regional site with local currency. By default the skill takes USD from the US pages (name another region to use its prices and stock), which are sometimes cached copies; it then shows the copy date or marks the price «≈».
+- **Prices.** iHerb redirects many countries to a regional site with local currency. By default the skill takes USD from the US pages (name another region to use its prices and stock), which are sometimes cached copies; it then shows the copy date or marks the price "≈".
 - **Paywalled tests.** ConsumerLab and some Labdoor results are behind a paywall. The skill never retells paywalled numbers; a failure in a review that doesn't name the product leaves the brand's field "unchecked".
 - **Prop 65** is a California warning law, not a finding that a product is unsafe; the skill only treats it as a ranking rule.
 - **Not medical advice.** The skill compares products; it doesn't decide whether you should take a supplement or at what dose. Talk to a healthcare professional.
@@ -90,7 +90,3 @@ Issues and pull requests are welcome — especially presets for new categories (
 ## License
 
 [MIT](LICENSE)
-
----
-
-**По-русски.** Навык составляет и обновляет топ-10 добавок категории на iHerb по проверяемым данным: независимые тесты, история бренда, состав, цена за дозу и подтверждённые жалобы в отзывах. Товары с Prop 65 — в конце топа. Отвечает на языке запроса; создавался и проверялся на русском.

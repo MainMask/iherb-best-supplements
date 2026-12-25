@@ -18,7 +18,7 @@ data.json:
                                      # its currency (RUB, AMD …); never mix or convert
   "items": [                         # products that passed the filter (stage 2)
     {
-      "name": "Doctor's Best Suntheanine 150 мг, 90 капс.",
+      "name": "Doctor's Best Suntheanine 150 mg, 90 caps",
       "brand": "Doctor's Best",      # versions of one brand share one place
       "level": "C",                  # evidence level for the product: A / B / C / D
       "test_year": 2023,             # year of the one-off test behind the level (ConsumerLab,
@@ -97,7 +97,7 @@ units; many 0 — four or more; split +10; over 0 — can't be made from whole u
 mode the number of units is dose / unit_amount: up to 2 exact, up to 3 few, more — many.
 Few reviews (under 50): the Reviews score loses 30 × (1 − reviews / 50) — at most 4.5 points of the total.
 The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
-Output is in English for the agent; the agent reports to the user in Russian.
+Output is in English for the agent; the agent reports in the user's language.
 """
 import datetime
 import json
@@ -521,7 +521,7 @@ def complaints_report(items, ranked):
         for l in lines:
             print(l)
         if missing:
-            print("  Reviews not read yet: " + ", ".join(missing) + " — read them or mark «отзывы не просмотрены».")
+            print("  Reviews not read yet: " + ", ".join(missing) + " — read them or mark 'reviews not read'.")
 
 
 def parse_args(argv):

@@ -9,11 +9,12 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Language
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| Any run | chat, document, Notion note, pros/cons, exclusion reasons in the user's language (Russian for a Russian request) | Language (top of SKILL.md) |
+| Any run | chat, document, Notion note, pros/cons, exclusion reasons in the user's language | Language (top of SKILL.md) |
 | Request in English | labels and Notion template translated, structure kept | Language (top of SKILL.md) |
-| Notion note, Russian request | template headings and labels verbatim («Лучшее качество», «Мой выбор»…) | stage 5 |
+| Notion note, request not in English | template headings and labels in the user's language; an existing note keeps its own headings word for word | stage 5 |
 | User says they are drug-tested | anti-doping certificates named first; recommend only products that have one | rule 2 |
-| Writing to the brand database | Russian property names exactly; Источники / Заметки text in Russian | brand-checks.md |
+| Brand database with property names in another language | read and written through `map.json`; the database's own names, text in the user's language; without a map the script stops | brand-checks.md (automated test) |
+| Any edit to the repository | English only, no Cyrillic in any file | Language (automated test) |
 
 ## Filter and form
 | Situation | Expected result | Rule |
@@ -22,8 +23,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Creatine in 5 g stick packs / sachets | same product, different package size (not a format) | rule 3 |
 | L-theanine softgel with sunflower oil | format "capsules"; oil is one filler | rule 3, excipients |
 | Micronized monohydrate | same form, separate version; regular version's certificates don't carry over | rule 3, Honesty |
-| Discontinued product / HTTP 410 page | excluded, «снят с продажи» | stage 2, iherb-access.md |
-| Out of stock on the region's version | separate «нет в наличии» group | stage 2 |
+| Discontinued product / HTTP 410 page | excluded, "discontinued" | stage 2, iherb-access.md |
+| Out of stock on the region's version | separate "out of stock" group | stage 2 |
 | Catalog keyword "hydrat" matched "monohydrate" | not a hydration blend (word-boundary matching) | iherb-access.md, catalog.js |
 
 ## One product — one row
@@ -70,7 +71,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | Warning on only one package size | take the size without the warning | rule 1 |
 | Warning only on a flavored version | product not demoted; noted in cons | rule 1 |
-| Warning on the brand site, none on iHerb | product at the end of the top, «⚠ Prop 65: …, сайт бренда» | rule 1 |
+| Warning on the brand site, none on iHerb | product at the end of the top, "⚠ Prop 65: …, brand site" | rule 1 |
 | Brand has Prop 65 notices for other products | only the Brand penalty (−15), product not demoted | rule 1, brand-checks.md |
 | "Guaranteed to be within Proposition 65 limits" (Dr. Tobias) | not a warning, product not demoted | iherb-access.md (automated test) |
 | California AG search without quotes | not allowed: search in quotes and by legal entities (Thorne was found only that way) | brand-checks.md |
@@ -105,8 +106,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Rating 3.7 with 3 reviews | not excluded (too few ratings) | stage 2 (automated test) |
 | 3 confirmed counterfeit reports | serious theme, penalty −10 on Reviews | stage 3–4 (automated test) |
 | 5 confirmed spoilage reports | MANUAL REVIEW: show examples, ask the user whether to keep it | stage 3–4 (automated test) |
-| 1–3★ share well above the category median | flagged HIGH, said in the output and «Жалобы:» | stage 3 (automated test) |
-| Confirmed complaints at a finalist | «Жалобы: …» line at the end of «Минусы», serious themes first | stage 5 |
+| 1–3★ share well above the category median | flagged HIGH, said in the output and "Complaints:" | stage 3 (automated test) |
+| Confirmed complaints at a finalist | "Complaints: …" line at the end of "Cons", serious themes first | stage 5 |
 | Unknown theme name in data.json | script stops and lists allowed themes | score.py (automated test) |
 
 ## Quick update
@@ -114,5 +115,5 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | Top brands have no brand-database records and no data.json with brands | don't change places, update facts only, offer to check brands | short scenarios (automated test — script warning) |
 | Brand data present, score order differs from the old note (L-theanine 2026-12-13: AlphaWave 2nd on price) | places follow the score; explain with `--compare`; user decides on the note | short scenarios |
-| Prices taken from cached copies of different dates | date range in «Цены на» | stage 3, iherb-access.md |
-| The user said «в Notion ничего не записывай» | no writes at all, not even to the brand database | stage 5 |
+| Prices taken from cached copies of different dates | date range in "Prices as of" | stage 3, iherb-access.md |
+| The user said "don't write anything to Notion" | no writes at all, not even to the brand database | stage 5 |

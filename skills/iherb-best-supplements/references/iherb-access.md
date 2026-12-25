@@ -37,10 +37,10 @@ If the region isn't US, open the products on its site in the browser (am.iherb.c
 ## USD prices (region US)
 If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
 1. Category page 1 on www.iherb.com via the fetcher.
-2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in «Цены на».
+2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in "Prices as of".
 3. Search results with a price on www.iherb.com.
 Don't guess the product page address: find it in search results. If results show only a regional iHerb page (ca., uk., etc.) or a mirror with the same ID (vitacost.com/products/…-{ID}), take the `/pr/{slug}/{ID}` path from it and open it on www.iherb.com.
-If USD can't be obtained, don't convert the regional price; mark it «≈» with the source and add it to manual review. Don't change the currency in site settings without the user's consent: they are the user's settings.
+If USD can't be obtained, don't convert the regional price; mark it "≈" with the source and add it to manual review. Don't change the currency in site settings without the user's consent: they are the user's settings.
 
 Which price to take:
 - `price` — the current page price without promo codes ("code …") and without in-cart-only discounts ("Save 25% in cart"): not everyone sees them, and not always.
@@ -67,5 +67,5 @@ A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. 
 - Brand sites often answer the fetcher with an error — open the found address in the browser and search the page text for "Prop 65", "Proposition 65", "California", "P65", "WARNING".
 - A "California Prop 65" link in the site footer and generic "read labels, warnings…" are not a product warning. Check which block the match is in.
 - If the brand is an iHerb private label (California Gold Nutrition and other iHerb Brands), the brand site = iHerb; say so in the Prop 65 line.
-- No product page on the site (site search and search results found nothing) — the product is not demoted: «на сайте бренда не проверено: страницы товара нет», add to manual review with a link to the site.
+- No product page on the site (site search and search results found nothing) — the product is not demoted: "not checked on the brand site: no product page", add to manual review with a link to the site.
 - Also look there for a "Certificate of Analysis" / "Lab results" link: a page with COAs by lot number means `public_coa` for the brand.

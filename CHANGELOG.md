@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 — 2026-12-25
+
+The scoring doesn't change.
+
+- The whole repository is in English: description, Notion template, labels, brand database fields, fixtures. A test keeps it that way. The skill still answers in the user's language, and an existing note keeps its own headings.
+- `notion_brands.py`: English property names by default; `--map map.json` for a database in another language. It stops on unknown properties or values instead of skipping them silently.
+- A price of the chosen region is no longer marked "≈".
+
 ## 1.3.0 — 2026-12-25
 
 The frozen creatine, L-theanine and omega-3 tops don't change.
@@ -28,12 +36,12 @@ New rules:
 - "My pick" is explained when it isn't first place.
 - Few reviews (under 50) lower the Reviews score: at most 4.5 points of the total, fading to zero at 50.
 - Consumer Reports among the independent sources.
-- Omega-3 preset; presets now have «Category specifics», and a new category always gets its own row.
+- Omega-3 preset; presets now have "Category specifics", and a new category always gets its own row.
 
 ## 1.1.0 — 2026-12-13
 
 - Releases are built automatically: a new version section at the top of this changelog, pushed to `main`, runs the tests, creates the tag and release, packs the skill and attaches `iherb-best-supplements.skill`.
-- New section «Maintaining this skill» in `SKILL.md`: the repository is the source of truth; changes are tested, pushed and released from it.
+- New section "Maintaining this skill" in `SKILL.md`: the repository is the source of truth; changes are tested, pushed and released from it.
 
 ## 1.0.0 — 2026-12-13
 
