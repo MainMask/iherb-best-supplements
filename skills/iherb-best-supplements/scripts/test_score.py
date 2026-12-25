@@ -123,6 +123,15 @@ class BrandMapTest(unittest.TestCase):
                 nb.rows_to_brands([self.ROW], mapping)
 
 
+class UnknownSelectValueTest(unittest.TestCase):
+    def test_unknown_value_stops_in_every_select(self):
+        import notion_brands as nb
+        for prop in ("FDA", "Line certificates", "Failed test", "Prop 65 in 5 years"):
+            with self.assertRaises(SystemExit, msg=prop):
+                nb.row_to_brand({"Brand": "X", prop: "something else"})
+        self.assertEqual(nb.row_to_brand({"Brand": "X"})["independent_cert"], "none")
+
+
 class EnglishOnlyTest(unittest.TestCase):
     def test_no_cyrillic_in_the_repository(self):
         skill = os.path.dirname(os.path.dirname(SCRIPT))

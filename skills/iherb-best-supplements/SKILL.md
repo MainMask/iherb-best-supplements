@@ -5,7 +5,7 @@ description: "Ranks the best supplements of an iHerb category (top-10 by one met
 
 # Top-10 supplements of an iHerb category
 
-**Language.** These instructions are in English. Everything the user sees — chat replies, the document, the Notion note, product pros and cons, exclusion reasons — is written in the user's language: translate the quoted labels and the Notion template below and keep the structure. If the user's existing note already has its own headings and labels, use those word for word. Property names of the brand database in Notion may be in any language: map them with `--map` (`references/brand-checks.md`). Text in this repository stays in English only.
+**Language.** These instructions are in English. Everything the user sees — chat replies, the document, the Notion note, product pros and cons, exclusion reasons — is written in the user's language: translate the quoted labels and the Notion template below and keep the structure. If the user's existing note already has its own headings and labels, use those word for word. For a new or empty note, open one or two finished notes of the same kind in the user's Notion (the same database or parent page) and take the columns, labels and their order from them, so all notes look alike; translate the template only if there are none. Lines the template requires but those notes lack are added in the same style. Property names of the brand database in Notion may be in any language: map them with `--map` (`references/brand-checks.md`). Text in this repository stays in English only.
 
 Reference files (read each when you reach its stage):
 - `references/iherb-access.md` — how to open the catalog, product pages, reviews and brand sites; which price to take.

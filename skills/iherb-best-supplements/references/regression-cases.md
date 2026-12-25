@@ -13,6 +13,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Request in English | labels and Notion template translated, structure kept | Language (top of SKILL.md) |
 | Notion note, request not in English | template headings and labels in the user's language; an existing note keeps its own headings word for word | stage 5 |
 | User says they are drug-tested | anti-doping certificates named first; recommend only products that have one | rule 2 |
+| New or empty note, the database already has finished notes | columns, labels and order as in those notes, not a fresh translation of the template | Language |
+| Unknown select value in the brand database (certificates, FDA, failed test, Prop 65) | the script stops and names the brand and field | notion_brands.py (automated test) |
 | Brand database with property names in another language | read and written through `map.json`; the database's own names, text in the user's language; without a map the script stops | brand-checks.md (automated test) |
 | Any edit to the repository | English only, no Cyrillic in any file | Language (automated test) |
 

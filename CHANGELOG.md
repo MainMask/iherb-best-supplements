@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 — 2026-12-25
+
+The scoring doesn't change.
+
+- A new or empty Notion note takes its columns and labels from the user's finished notes, so all notes look alike.
+- `notion_brands.py` stops on an unknown value in the FDA and certificate fields too. 1.3.1 did it only for the failed test and Prop 65 fields.
+
 ## 1.3.1 — 2026-12-25
 
 The scoring doesn't change.

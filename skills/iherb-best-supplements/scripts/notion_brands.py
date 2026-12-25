@@ -14,7 +14,7 @@ The reverse direction (new and rechecked brands → Notion) is done with the Not
 BRAND_FIELDS table below, and only with the user's consent.
 
 A database with other property names (another language) — add --map map.json. List only what differs;
-"brand" is the title property, "values" translates select values to yes / no / not checked:
+"brand" is the title property, "values" translates select values to the ones in CERT, FDA and TRI below:
   {"fields": {"brand": "Marke", "checked": "date:Geprüft:start", "founded": "Gegründet"},
    "values": {"ja": "yes", "nein": "no", "nicht geprüft": "not checked"}}
 """
@@ -35,6 +35,8 @@ BRAND_FIELDS = {
     "prop65_actions": "Prop 65 in 5 years",
 }
 YES = {"__YES__", True, "true", "Yes", "yes"}
+CERT = {v: v for v in ("nsf_usp", "lab_pass", "informed", "none")} | {"": "none", None: "none"}
+FDA = {v: v for v in ("none", "old", "recent")} | {"not checked": None, "": None, None: None}
 TRI = {"yes": True, "no": False, "not checked": None, "": None, None: None}
 
 
@@ -44,25 +46,26 @@ def row_to_brand(r, fields=BRAND_FIELDS, values=None):
     def g(k):
         v = r.get(fields[k])
         return values.get(v, v) if isinstance(v, str) else v
-    fda = g("serious_fda")
+    name = r.get(fields["brand"])
     founded = g("founded")
     return {
         "checked": (g("checked") or "")[:10] or None,
         "founded": int(founded) if founded not in (None, "") else None,
-        "independent_cert": g("independent_cert") or "none",
+        "independent_cert": pick(CERT, name, "independent_cert", g("independent_cert")),
         "gmp_third_party": g("gmp_third_party") in YES,
         "manufacturer_disclosed": g("manufacturer_disclosed") in YES,
         "public_coa": g("public_coa") in YES,
-        "serious_fda": fda if fda in ("none", "old", "recent") else None,
-        "failed_independent_test": tri(r.get(fields["brand"]), "failed_independent_test", g("failed_independent_test")),
-        "prop65_actions": tri(r.get(fields["brand"]), "prop65_actions", g("prop65_actions")),
+        "serious_fda": pick(FDA, name, "serious_fda", g("serious_fda")),
+        "failed_independent_test": pick(TRI, name, "failed_independent_test", g("failed_independent_test")),
+        "prop65_actions": pick(TRI, name, "prop65_actions", g("prop65_actions")),
     }
 
 
-def tri(name, field, v):
-    if v not in TRI:
+def pick(allowed, name, field, v):
+    """A select value; an unknown one stops the script instead of passing for "not checked"."""
+    if v not in allowed:
         sys.exit(f"{name}: unknown value {v!r} in {field}; translate it in --map (values)")
-    return TRI[v]
+    return allowed[v]
 
 
 def rows_to_brands(rows, mapping=None):
