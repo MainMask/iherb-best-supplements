@@ -221,7 +221,7 @@ class CreatineRegressionTest(unittest.TestCase):
     def test_top5_and_no_a_weights(self):
         order, no_a = self.ranked(self.data["brands"])
         self.assertTrue(no_a)
-        self.assertEqual(order[:5], ["BUBS Naturals", "MegaFood", "BPN", "Thorne", "Designs For Health"])
+        self.assertEqual(order[:5], ["BPN", "BUBS Naturals", "Thorne", "MegaFood", "Designs For Health"])
 
     def test_notion_round_trip_gives_same_order(self):
         import notion_brands as nb
@@ -252,7 +252,7 @@ class TheanineRegressionTest(unittest.TestCase):
         w, _ = score.weights_for(items, 2026)
         order = [p["best"]["brand"] for p in score.rank(score.criteria(items, {}, 2026), w)]
         self.assertEqual(order, ["Sports Research", "California Gold Nutrition", "Doctor's Best",
-                                 "Source Naturals", "Swanson"])
+                                 "Swanson", "Source Naturals"])
 
 
 class ComplaintsTest(unittest.TestCase):
@@ -286,6 +286,16 @@ class ComplaintsTest(unittest.TestCase):
         bad = dict(base, name="B", brand="B", complaint_themes={"fake": 4})
         rows = score.criteria(score.prepare([base, bad]), {}, 2026)
         self.assertAlmostEqual(rows[0]["reviews"] - rows[1]["reviews"], 15)
+
+
+class FewReviewsTest(unittest.TestCase):
+    def test_penalty_fades_out_at_fifty_reviews(self):
+        pen = [score.few_reviews_penalty(item("X", "X", "C", 1, 1, reviews=v)) for v in (0, 25, 50, 5000)]
+        self.assertEqual(pen, [30, 15, 0, 0])
+
+    def test_costs_at_most_four_and_a_half_points(self):
+        self.assertAlmostEqual(score.FEW_REVIEWS_MAX * score.BASE_WEIGHTS["reviews"] / 100, 4.5)
+        self.assertAlmostEqual(score.FEW_REVIEWS_MAX * score.NO_A_WEIGHTS["reviews"] / 100, 4.5)
 
 
 class RatingFloorTest(unittest.TestCase):

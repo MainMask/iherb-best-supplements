@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-25
 
-After a test run on omega-3 (December 2026). The creatine and L-theanine tops don't change.
+After a test run on omega-3. Only the few-reviews rule moves places in the earlier tops: in creatine BPN leads instead of BUBS Naturals (21 reviews) and MegaFood (13 reviews) drops from 2nd to 4th; in L-theanine Source Naturals (16 reviews) drops from 4th to 5th.
 
 Fixes:
 - Price per amount of the active substance (`form: "by_amount"`): 1,035 mg at "$ per 1 g" is no longer a dose that doesn't fit.
@@ -17,6 +17,7 @@ New rules:
 - One product — one row, in its largest package; gelatin, coating and flavor don't make a new product.
 - Units per dose: one or two — full score, three — less, four or more — none. Powder isn't affected.
 - "My pick" is explained when it isn't first place.
+- Few reviews (under 50) lower the Reviews score: at most 4.5 points of the total, fading to zero at 50.
 - Consumer Reports among the independent sources.
 - Omega-3 preset; presets now have «Category specifics», and a new category always gets its own row.
 

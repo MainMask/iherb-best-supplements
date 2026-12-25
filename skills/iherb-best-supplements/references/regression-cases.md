@@ -78,6 +78,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties table |
 | "Side effects" theme matched in a review saying it "reduces heart palpitations" | false match, doesn't count (confirm themes by reading) | stage 3 |
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
+| Certified creatine with 13–21 reviews (MegaFood, BUBS) vs one with a longer history | loses up to 4.5 points, fading to zero at 50 reviews; not banned from first place, flagged as new | stage 4 (automated test) |
 | One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |
 
 ## Rating floor and complaints

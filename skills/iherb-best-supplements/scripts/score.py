@@ -58,6 +58,7 @@ data.json:
                                      # Old format: "complaints_penalty": 0–5 instead of themes.
       "first_available": "2026-04"   # "First available" from the iHerb page (YYYY-MM); used for
                                      # the "new product" flag, doesn't affect scores
+                                     # (few reviews do: see below)
     }
   ],
   "brands": {                        # one record per brand (references/brand-checks.md)
@@ -89,6 +90,7 @@ whether the product stays in the top.
 Dose fit (Composition): exact +30 — the dose is one or two whole units (or powder); few +10 — three
 units; many 0 — four or more; split +10; over 0 — can't be made from whole units. In by_amount
 mode the number of units is dose / unit_amount: up to 2 exact, up to 3 few, more — many.
+Few reviews (under 50): the Reviews score loses 30 × (1 − reviews / 50) — at most 4.5 points of the total.
 The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
 Output is in English for the agent; the agent reports to the user in Russian.
 """
@@ -119,6 +121,7 @@ TEST_STALE = 3              # test older than 3 years — flagged stale
 TEST_EXPIRED = 5            # older than 5 years — level D
 BRAND_CHECK_DAYS = 180      # brand check older than 6 months — recheck
 NEW_PRODUCT_REVIEWS = 50    # fewer reviews — "new product": the rating says little
+FEW_REVIEWS_MAX = 30        # Reviews score penalty at 0 reviews, fading to 0 at NEW_PRODUCT_REVIEWS
 NEW_PRODUCT_MONTHS = 12     # on iHerb under a year — "new product"
 RATING_FLOOR = 4.0          # below this with many reviews — mass dissatisfaction, excluded
 RATING_FLOOR_MIN_REVIEWS = 100
@@ -284,6 +287,12 @@ def complaint_penalty(i):
     return min(serious, SERIOUS_CAP) + min(minor, MINOR_CAP), flags
 
 
+def few_reviews_penalty(i):
+    """Little data is a minus, not a neutral rating. The Bayesian rating alone gives a product with
+    a dozen reviews the category mean, as good as one with thousands."""
+    return FEW_REVIEWS_MAX * max(0.0, 1 - i["reviews"] / NEW_PRODUCT_REVIEWS)
+
+
 def low_share(i):
     lt = i.get("low_reviews_total")
     return lt / i["reviews"] if lt is not None and i["reviews"] else None
@@ -306,9 +315,9 @@ def has_prop65(i):
 
 
 def new_product_flag(i, today):
-    """Flag for products with a short history: doesn't change scores, but must be mentioned in
-    the output if the product is in the top 3. The Bayesian rating pulls such products to the
-    mean, but a quality certificate can lift them to the top before buyer complaints accumulate."""
+    """Flag for products with a short history: must be mentioned in the output if the product is in
+    the top 3. few_reviews_penalty lowers their score a little, but a quality certificate can still
+    lift them to the top before buyer complaints accumulate."""
     reasons = []
     if i["reviews"] < NEW_PRODUCT_REVIEWS:
         reasons.append(f"reviews: {i['reviews']}")
@@ -347,7 +356,7 @@ def criteria(items, brands, year, price_key="_ppd"):
         price = 100 * pmin / ppd
         v = i["reviews"]
         r_star = (v * i["rating"] + m * c_mean) / (v + m) if (v + m) else c_mean
-        rev = clip((r_star - 4.0) * 100 - complaint_penalty(i)[0])
+        rev = clip((r_star - 4.0) * 100 - complaint_penalty(i)[0] - few_reviews_penalty(i))
         out.append({"name": i["name"], "brand": b, "quality": quality, "brand_score": bscore,
                     "composition": clip(comp), "price": clip(price), "reviews": rev, "r_star": r_star,
                     "prop65": has_prop65(i), "ppd": ppd, "fit": i["_fit"], "note": i["_note"],
