@@ -14,6 +14,8 @@ Usage:
 data.json:
 {
   "date": "2026-12-12",              # run date (for brand check age)
+  "currency": "USD",                 # optional: one currency for the whole file. Another iHerb region —
+                                     # its currency (RUB, AMD …); never mix or convert
   "items": [                         # products that passed the filter (stage 2)
     {
       "name": "Doctor's Best Suntheanine 150 мг, 90 капс.",
@@ -26,11 +28,14 @@ data.json:
       "clean_excipients": true,      # no unnecessary excipients
 
       # Price — raw data; the script computes dose fit and $ per dose itself:
-      "price": 21.99,                # current price of the size, USD, no promo codes or in-cart discounts
+      "price": 21.99,                # current price of the size, no promo codes or in-cart discounts
       "regular_price": 21.99,        # regular price without a sale (if the page shows a discount)
       "units": 90,                   # units (capsules, tablets) per package;
                                      # for powder — total substance in the same units as the dose
-      "unit_amount": 150,            # substance per unit (mg); not needed for powder
+      "unit_amount": 150,            # ACTIVE substance per unit from Supplement Facts (mg), not the
+                                     # weight of the capsule, salt, oil or extract: EPA+DHA, not fish
+                                     # oil; elemental magnesium, not glycinate. Not needed for powder,
+                                     # but then "units" is the active substance in the package
       "dose": 200,                   # typical dose in the same units (mg, g)
       "form": "capsule",             # capsule (can't split) / tablet (can split) / powder /
                                      # by_amount — price per amount of the active substance, for
@@ -134,6 +139,7 @@ SERIOUS_MANUAL = 5          # serious theme with this many reviews — manual re
 LOW_SHARE_FLAG = 1.5        # 1–3★ share this many times above the category median — flag
 LOW_SHARE_MIN = 0.10        # ...and at least this share
 EPS = 1e-9
+CUR = "$"                   # currency label for the output, set from data["currency"]
 
 
 def clip(x, lo=0.0, hi=100.0):
@@ -160,6 +166,9 @@ def price_and_fit(i, price):
             return "exact", price * dose / units, "powder"
         if form not in ("capsule", "tablet", "by_amount"):
             sys.exit(f"{i['name']}: form must be capsule / tablet / powder / by_amount, not {form!r}")
+        if not i.get("unit_amount"):
+            sys.exit(f"{i['name']}: no unit_amount. If the label doesn't state the amount of the active "
+                     "substance, the product can't be compared: move it to exclusions")
         u = float(i["unit_amount"])
         if form == "by_amount":
             n = dose / u
@@ -455,8 +464,8 @@ def compare(rows, w, a, b):
         x, y = ra[KEYMAP[k]], rb[KEYMAP[k]]
         print(f"{NAMES[k]:12} | {x:5.1f} | {y:5.1f} | {w[k]:3} | {(x - y) * w[k] / 100:+6.2f}")
     print(f"{'Total':12} |       |       |     | {total(ra, w) - total(rb, w):+6.2f}")
-    print(f"\nPrice per dose: A ${ra['ppd']:.3f} ({ra['fit']}, {ra['note']}); "
-          f"B ${rb['ppd']:.3f} ({rb['fit']}, {rb['note']})")
+    print(f"\nPrice per dose: A {CUR}{ra['ppd']:.3f} ({ra['fit']}, {ra['note']}); "
+          f"B {CUR}{rb['ppd']:.3f} ({rb['fit']}, {rb['note']})")
 
 
 def sale_check(items, brands, year, w, ranked):
@@ -541,9 +550,22 @@ def parse_args(argv):
     return pos[0], opts
 
 
+def set_currency(data):
+    """One currency per file: prices of different iHerb regions aren't comparable."""
+    global CUR
+    cur = data.get("currency", "USD") if isinstance(data, dict) else "USD"
+    items = data["items"] if isinstance(data, dict) else data
+    other = sorted({i["currency"] for i in items if i.get("currency")} - {cur})
+    if other:
+        sys.exit(f"Mixed currencies: the file is in {cur}, products in {', '.join(other)}. "
+                 "Take all prices from one iHerb region; don't convert.")
+    CUR = "$" if cur == "USD" else cur + " "
+
+
 def main():
     path, opts = parse_args(sys.argv[1:])
     data = json.load(open(path, encoding="utf-8"))
+    set_currency(data)
     today = datetime.date.today()
     if isinstance(data, dict) and data.get("date"):
         today = datetime.date.fromisoformat(data["date"])
@@ -564,7 +586,7 @@ def main():
     if dropped:
         print("Same product, another package or version — not in the top (mention a cheaper one in pros/cons):")
         for i, best in dropped:
-            print(f"  {i['name']} (${i['_ppd']:.3f}) → {best['name']} (${best['_ppd']:.3f})"
+            print(f"  {i['name']} ({CUR}{i['_ppd']:.3f}) → {best['name']} ({CUR}{best['_ppd']:.3f})"
                   + (" — CHEAPER per dose" if i["_ppd"] < best["_ppd"] - EPS else ""))
         print()
 
@@ -589,13 +611,13 @@ def main():
 
     ranked = rank(rows, w)
     print("Weights:", w, "(no level A — weights redistributed)" if no_a else "")
-    print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | $/dose")
+    print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | {CUR.strip()}/dose")
 
     def line(prefix, r):
         name = ("⚠P65 " if r["prop65"] else "") + r["name"]
         print(f"{prefix:>2} | {name[:38]:38} | {r['quality']:3.0f} | {r['brand_score']:5.0f} | "
               f"{r['composition']:4.0f} | {r['price']:4.0f} | {r['reviews']:3.0f} ({r['r_star']:.2f}) | "
-              f"{total(r, w):5.1f} | ${r['ppd']:.3f} {r['fit']}, {r['note']}")
+              f"{total(r, w):5.1f} | {CUR}{r['ppd']:.3f} {r['fit']}, {r['note']}")
 
     for n, p in enumerate(ranked, 1):
         line(n, p["best"])

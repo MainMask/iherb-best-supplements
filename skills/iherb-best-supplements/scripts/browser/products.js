@@ -2,13 +2,14 @@
 // Usage: run the file via javascript_tool on a page of the same iHerb site, then:
 //   ihProducts.start(['/pr/…/71026', …], 'creapure|creavitalis')  — background; second argument — reference raw material (regex)
 //   ihProducts.status()                 — how many are done
-//   ihProducts.list(0, 15)              — short lines: flags | reviews | Supplement Facts remainder
+//   ihProducts.list(0, 15)              — short lines: flags | price | reviews | title | Supplement Facts remainder
 //   ihProducts.get('/pr/…/71026')       — full record of one product
 // Flags: REF — reference raw material in the text; P65 — a Prop 65 warning in the product text;
 // P65? — Prop 65 is mentioned but not as a warning ("within Proposition 65 limits"): read p65text; 410 — discontinued.
 // "NSF / ISO / GMP / iTested / Informed" appear in the header and footer of every page, so search for them only
 // in product blocks (Overview, Supplement Facts, Warnings), not the whole page.
-// Regional versions show local currency — get USD with the fetcher from www.iherb.com.
+// price, currency and availability come from the page itself: on a regional site it's the local currency.
+// Region US (default) — get USD with the fetcher from www.iherb.com; another region — use these prices.
 (() => {
   const S = window.ihProducts = window.ihProducts || {};
   S.det = S.det || {}; S.queue = []; S.done = 0; S.total = 0;
@@ -29,9 +30,24 @@
     return { p65: warn >= 0, mention: warn < 0 && any >= 0, text: any < 0 ? '' : t.slice(Math.max(0, any - 120), any + 200) };
   };
 
+  // Price block (JSON-LD): the region's price, currency and stock.
+  S.offer = (texts) => {
+    for (const x of texts) {
+      try {
+        const j = JSON.parse(x);
+        if (j['@type'] === 'Product' && j.offers) {
+          return { price: +j.offers.price || null, currency: j.offers.priceCurrency || null,
+            availability: (j.offers.availability || '').split('/').pop() || null };
+        }
+      } catch (e) { /* not JSON — skip */ }
+    }
+    return { price: null, currency: null, availability: null };
+  };
+
   S.scrape = async (path, refRe) => {
     const { status, html } = await fetchT(path);
     const d = new DOMParser().parseFromString(html, 'text/html');
+    const offer = S.offer([...d.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent));
     d.querySelectorAll('header, footer, nav, script, style').forEach((e) => e.remove());
     const t = clean(d.body.textContent);
     const facts = section(t, /Supplement Facts/i, 900).replace(/More to consider.*/i, '');
@@ -43,7 +59,7 @@
     const rc = d.querySelector('.rating-count, a.rating-count')?.getAttribute('title') || '';
     const m = rc.match(/([\d.]+)\/5 - ([\d,]+)/);
     return {
-      status, title: clean(d.querySelector('h1')?.textContent),
+      status, title: clean(d.querySelector('h1')?.textContent), ...offer,
       discontinued: status === 410 || /Discontinued/i.test(d.querySelector('h1')?.textContent || ''),
       rating: m ? +m[1] : null, reviews: m ? +m[2].replace(/,/g, '') : null,
       firstAvailable: (t.match(/First available:?\s*(\d{2})\/(\d{4})/i) || []).slice(1, 3).reverse().join('-') || null,
@@ -79,7 +95,7 @@
   S.status = () => ({ done: S.done, total: S.total, left: S.queue.length });
   S.list = (from = 0, n = 15) => Object.entries(S.det).slice(from, from + n).map(([p, d], i) => d.error
     ? `${from + i}|ERR|${p.split('/').pop()}`
-    : `${from + i}|${d.discontinued ? '410' : ''}${d.ref ? 'REF' : ''}${d.p65 ? 'P65' : d.p65mention ? 'P65?' : ''}|${d.reviews ?? ''}|${(d.title || '').slice(0, 40)}|${S.rest(d.facts)}`).join('\n');
+    : `${from + i}|${d.discontinued ? '410' : ''}${d.ref ? 'REF' : ''}${d.p65 ? 'P65' : d.p65mention ? 'P65?' : ''}${d.availability === 'OutOfStock' ? 'OOS' : ''}|${d.price ?? ''} ${d.currency || ''}|${d.reviews ?? ''}|${(d.title || '').slice(0, 40)}|${S.rest(d.facts)}`).join('\n');
   S.get = (p) => S.det[p];
   return 'ihProducts ready';
 })();

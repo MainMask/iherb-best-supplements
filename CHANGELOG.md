@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 2026-12-25
+
+The frozen creatine, L-theanine and omega-3 tops don't change.
+
+- Everything is counted by the active substance from Supplement Facts: price, dose and units per dose. Products that don't state its amount are excluded.
+- iHerb region as a parameter: prices, currency and stock of one region, never mixed or converted. Default US.
+- New scenario: a top of the user's own list or of one brand.
+- `products.js` returns the page's price, currency and availability.
+
 ## 1.2.0 — 2026-12-25
 
 After a test run on omega-3. Only the few-reviews rule moves places in the earlier tops: in creatine BPN leads instead of BUBS Naturals (21 reviews) and MegaFood (13 reviews) drops from 2nd to 4th; in L-theanine Source Naturals (16 reviews) drops from 4th to 5th.

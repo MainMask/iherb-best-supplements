@@ -148,6 +148,38 @@ class UnitsPerDoseTest(unittest.TestCase):
             self.one(form="softgel", unit_amount=1, dose=1)
 
 
+class ActiveSubstanceTest(unittest.TestCase):
+    """Price is compared by the active substance, not by the package."""
+
+    def test_same_price_forty_percent_less_substance_loses(self):
+        items = score.prepare([
+            item("Weak", "Weak", "D", 30, 100, form="by_amount", unit_amount=0.6, dose=1),
+            item("Full", "Full", "D", 30, 100, form="by_amount", unit_amount=1.0, dose=1)])
+        rows = score.criteria(items, {}, 2026)
+        w, _ = score.weights_for(items, 2026)
+        self.assertEqual([p["best"]["brand"] for p in score.rank(rows, w)], ["Full", "Weak"])
+        self.assertEqual([round(r["price"]) for r in rows], [60, 100])
+
+    def test_unknown_amount_is_an_error(self):
+        for form in ("capsule", "by_amount"):
+            with self.assertRaises(SystemExit):
+                score.prepare([item("X", "X", "D", 30, 100, form=form, unit_amount=None, dose=1)])
+
+
+class CurrencyTest(unittest.TestCase):
+    def tearDown(self):
+        score.set_currency([])
+
+    def test_label(self):
+        for data, label in (({"items": []}, "$"), ({"currency": "AMD", "items": []}, "AMD ")):
+            score.set_currency(data)
+            self.assertEqual(score.CUR, label)
+
+    def test_mixed_currencies_are_an_error(self):
+        with self.assertRaises(SystemExit):
+            score.set_currency({"currency": "USD", "items": [{"name": "X", "currency": "RUB"}]})
+
+
 class DedupeTest(unittest.TestCase):
     """One product — one row, the largest package."""
 

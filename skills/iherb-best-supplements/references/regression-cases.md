@@ -23,7 +23,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | L-theanine softgel with sunflower oil | format "capsules"; oil is one filler | rule 3, excipients |
 | Micronized monohydrate | same form, separate version; regular version's certificates don't carry over | rule 3, Honesty |
 | Discontinued product / HTTP 410 page | excluded, «снят с продажи» | stage 2, iherb-access.md |
-| Out of stock on the US version | separate «нет в наличии» group | stage 2 |
+| Out of stock on the region's version | separate «нет в наличии» group | stage 2 |
 | Catalog keyword "hydrat" matched "monohydrate" | not a hydration blend (word-boundary matching) | iherb-access.md, catalog.js |
 
 ## One product — one row
@@ -33,6 +33,23 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Largest package costs more per dose than a smaller one | the largest stays; the cheaper one is mentioned in pros/cons | stage 1 (automated test) |
 | 1 kg with a Prop 65 warning, 300 g without | 300 g | rule 1 (automated test) |
 | DHA-250 and DHA-500 of one brand | different products (different amount per unit) | stage 1 |
+
+## Active substance
+| Situation | Expected result | Rule |
+| --- | --- | --- |
+| Two products cost the same, the second has 40 % less active substance | the first is ahead: price scores 100 and 60 | rule 4 (automated test) |
+| "Magnesium glycinate 1,000 mg", Supplement Facts: magnesium 140 mg | 140 mg | rule 4 |
+| "Fish oil 1,000 mg" with 180 EPA / 120 DHA | 300 mg | rule 4 |
+| Amount of the active not stated | excluded with this reason; the script stops if it's passed anyway | rule 4 (automated test) |
+
+## Region and own lists
+| Situation | Expected result | Rule |
+| --- | --- | --- |
+| No region named | US, USD | parameters |
+| Links from am.iherb.com | prices, currency and stock of that region; nothing converted | parameters, iherb-access.md |
+| Prices in two currencies in one file | the script stops | score.py (automated test) |
+| "Rank my five links", one isn't a concentrate | it stays, with the reason in cons; nothing is added | short scenarios |
+| "A top of NOW Foods only" with six products | six rows, no duplicates, no padding | short scenarios |
 
 ## Category presets
 | Situation | Expected result | Rule |

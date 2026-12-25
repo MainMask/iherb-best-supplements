@@ -52,6 +52,13 @@ test('products: Prop 65 warning vs a bare mention', () => {
   assert.equal(p('Keep out of reach of children.'), '');
 });
 
+test('products: regional price, currency and stock', () => {
+  const ld = JSON.stringify({ '@type': 'Product', offers: { price: '5896.30', priceCurrency: 'RUB', availability: 'https://schema.org/OutOfStock' } });
+  const o = ihProducts.offer(['{"@type":"BreadcrumbList"}', 'not json', ld]);
+  assert.deepEqual({ ...o }, { price: 5896.3, currency: 'RUB', availability: 'OutOfStock' });
+  assert.equal(ihProducts.offer([]).price, null);
+});
+
 const reviews = (chunks, normal) => {
   const ss = normal ? { ihReviewsNormal: normal } : {};
   return load('reviews.js', { sessionStorage: ss, location: { pathname: '/r/x/1' },

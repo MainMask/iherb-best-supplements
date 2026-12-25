@@ -15,6 +15,7 @@ It doesn't rank by marketing badges or star ratings alone. Every product is scor
 | Review an existing top | "Check my caffeine top for errors" |
 | Compare a new run with a past note | "Compare the result with my Notion note: what changed and why" |
 | Check one candidate | "Should product X be in my top?" |
+| Rank your own list or one brand | "Rank these five links from best to worst", "A top of NOW Foods fish oil only" |
 | Prop 65 across several tops | "Which products in my tops carry a Prop 65 warning?" |
 | Usage note (on request) | "Check my dosing notes against ISSN position stands" — uses the PubMed connector if available |
 
@@ -27,7 +28,7 @@ The output is a document plus a ready-to-paste Notion table: product (linked to 
    - **Verified quality** — evidence levels per product: **A** independent lab numbers (Labdoor, IFOS…), **B** a current NSF / USP certificate that tests content and contaminants, **C** a published batch COA, a public pass verdict, or an anti-doping certificate only, **D** bare badges ("Lab Tested", "GMP"). Certificates never carry over between versions of a product (regular → micronized, 150 mg → 200 mg, 450 g → 500 g).
    - **Brand** — age, line certificates, GMP in a registry, disclosed manufacturer, public COAs; penalties for FDA warning letters, failed independent tests and Prop 65 notices from the California Attorney General database. Unchecked penalties are flagged, never silently treated as clean.
    - **Composition** — reference raw material (Creapure®, Suntheanine®, PurCaf®…), clean excipients, whether the dose fits whole capsules and how many it takes.
-   - **Price** — per typical dose (or per amount of the active substance, e.g. 1 g EPA+DHA), relative to the cheapest.
+   - **Price** — per typical dose of the active substance (elemental magnesium, not the salt; EPA+DHA, not fish oil), or per round amount of it where there's no exact dose, relative to the cheapest.
    - **Reviews** — Bayesian rating, slightly lowered for products with fewer than 50 reviews, plus a penalty for complaint themes confirmed by reading 1–3★ reviews. Serious themes (counterfeit, foreign matter, spoilage, broken seal, underfill) weigh far more than taste; normal properties of the substance (e.g. "felt no effect" for L-theanine) aren't penalized. Five or more reports of a serious theme stop the run and ask you.
 3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation.
 4. **Honesty checks.** The script reports robustness to weight changes, near ties, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
@@ -73,7 +74,7 @@ The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penaltie
 
 ## Limitations
 
-- **Prices.** iHerb redirects many countries to a regional site with local currency. The skill takes USD from the US pages, which are sometimes cached copies; it then shows the copy date or marks the price «≈».
+- **Prices.** iHerb redirects many countries to a regional site with local currency. By default the skill takes USD from the US pages (name another region to use its prices and stock), which are sometimes cached copies; it then shows the copy date or marks the price «≈».
 - **Paywalled tests.** ConsumerLab and some Labdoor results are behind a paywall. The skill never retells paywalled numbers; a failure in a review that doesn't name the product leaves the brand's field "unchecked".
 - **Prop 65** is a California warning law, not a finding that a product is unsafe; the skill only treats it as a ranking rule.
 - **Not medical advice.** The skill compares products; it doesn't decide whether you should take a supplement or at what dose. Talk to a healthcare professional.

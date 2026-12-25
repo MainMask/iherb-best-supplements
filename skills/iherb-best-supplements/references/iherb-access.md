@@ -31,7 +31,10 @@ Useful when a script breaks and you need another source:
 - Screen out blends by keywords (with, &, +, plus, GABA, magnesium, caffeine, melatonin, gummies, chewable, drops, liquid, powder, lozenge…), and look through the screened-out ones by eye. Keywords give false matches: "hydration" catches "monohydrate", "with" catches "Made with Creapure®". Match on word boundaries (`\bhydration`) and check excluded listings with reference raw material separately.
 - Check candidates' Supplement Facts by loading product pages in the same background loop. The words "NSF", "ISO", "GMP", "iTested", "Informed" appear in the header and footer of every iHerb page — search for them only inside product blocks (Overview, Supplement Facts, Certifications), otherwise every product "has" them.
 
-## USD prices
+## Prices of another region
+If the region isn't US, open the products on its site in the browser (am.iherb.com and so on): `products.js` returns `price`, `currency` and `availability` from the page. Put the currency in `data.json` (`currency`). Prices of regions differ by more than the exchange rate, so they can change the order: in December 2026 Viva Naturals fish oil was 32 % cheaper per gram than Sports Research in the US and only 8 % cheaper on am.iherb.com. Never convert or mix them. A site can show a currency chosen by the user (rubles on am.iherb.com) — take it as is.
+
+## USD prices (region US)
 If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
 1. Category page 1 on www.iherb.com via the fetcher.
 2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in «Цены на».
