@@ -15,3 +15,5 @@ jobs:
         run: python3 skills/iherb-best-supplements/scripts/test_score.py
       - name: Browser scripts syntax
         run: for f in skills/iherb-best-supplements/scripts/browser/*.js; do node --check "$f"; done
+      - name: Browser scripts parsing rules
+        run: node skills/iherb-best-supplements/scripts/test_browser.js

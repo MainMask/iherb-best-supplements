@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+After a test run on omega-3 (December 2026). The creatine and L-theanine tops don't change.
+
+Fixes:
+- Price per amount of the active substance (`form: "by_amount"`): 1,035 mg at "$ per 1 g" is no longer a dose that doesn't fit.
+- `products.js`: "within Proposition 65 limits" is no longer taken for a Prop 65 warning.
+- NSF registry: listings.nsf.org instead of info.nsf.org, which no longer opens. New: search in the IFOS registry.
+- `catalog.js`: format, flavors and extra exclusions are set per category; softgels are no longer dropped by default.
+- `catalog.js`: site search for products missing from the category.
+- `reviews.js`: normal properties of the substance, negations ("no strange smell") and pinned old reviews are no longer counted as complaints.
+- Evidence levels spelled out for category certification programs: the product itself — A, raw material only — at most C.
+
+New rules:
+- One product — one row, in its largest package; gelatin, coating and flavor don't make a new product.
+- Units per dose: one or two — full score, three — less, four or more — none. Powder isn't affected.
+- «Мой выбор» is explained when it isn't first place.
+- Consumer Reports among the independent sources.
+- Omega-3 preset; presets now have «Category specifics», and a new category always gets its own row.
+
 ## 1.1.0 — 2026-12-13
 
 - Releases are built automatically: a new version section at the top of this changelog, pushed to `main`, runs the tests, creates the tag and release, packs the skill and attaches `iherb-best-supplements.skill`.

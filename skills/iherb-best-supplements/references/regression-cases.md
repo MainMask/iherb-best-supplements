@@ -1,9 +1,9 @@
 # Regression cases
 
-Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine and L-theanine, December 2026).
+Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine, L-theanine and omega-3, December 2026).
 
 ## How to check
-1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine run (`scripts/fixtures/`). All must pass. If `CreatineRegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
+1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine and omega-3 runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
 2. Walk through the cases below against the current skill text: for each, find the rule that gives the expected result. No rule, or a rule giving something else, is a regression.
 
 ## Language
@@ -26,6 +26,28 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Out of stock on the US version | separate «нет в наличии» group | stage 2 |
 | Catalog keyword "hydrat" matched "monohydrate" | not a hydration blend (word-boundary matching) | iherb-access.md, catalog.js |
 
+## One product — one row
+| Situation | Expected result | Rule |
+| --- | --- | --- |
+| NOW Ultra Omega-3 in 90 and 180 softgels, bovine and fish gelatin | one row, a 180 package; of the two 180s — the better score | stage 1 (automated test) |
+| Largest package costs more per dose than a smaller one | the largest stays; the cheaper one is mentioned in pros/cons | stage 1 (automated test) |
+| 1 kg with a Prop 65 warning, 300 g without | 300 g | rule 1 (automated test) |
+| DHA-250 and DHA-500 of one brand | different products (different amount per unit) | stage 1 |
+
+## Category presets
+| Situation | Expected result | Rule |
+| --- | --- | --- |
+| Category without a preset row (magnesium, vitamin D3) | the skill builds its own row and states it; doesn't use another category's row | parameters |
+| Enteric coating: fish oil vs caffeine | normal for fish oil, breaks `clean_excipients` for caffeine | presets, excipients |
+| Lemon-flavored fish oil; fruit punch creatine | the first is a candidate, the second goes to flavored | rule 3 (automated test) |
+| 1,035 mg per softgel at $ per 1 g | `by_amount`: exact, not "over" | dose fit (automated test) |
+| 300 mg EPA+DHA per softgel at $ per 1 g (3.3 units) | many: 0 points for dose fit | dose fit (automated test) |
+
+## Recommendation
+| Situation | Expected result | Rule |
+| --- | --- | --- |
+| «Мой выбор» is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
+
 ## Prop 65
 | Situation | Expected result | Rule |
 | --- | --- | --- |
@@ -33,6 +55,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Warning only on a flavored version | product not demoted; noted in cons | rule 1 |
 | Warning on the brand site, none on iHerb | product at the end of the top, «⚠ Prop 65: …, сайт бренда» | rule 1 |
 | Brand has Prop 65 notices for other products | only the Brand penalty (−15), product not demoted | rule 1, brand-checks.md |
+| "Guaranteed to be within Proposition 65 limits" (Dr. Tobias) | not a warning, product not demoted | iherb-access.md (automated test) |
 | California AG search without quotes | not allowed: search in quotes and by legal entities (Thorne was found only that way) | brand-checks.md |
 
 ## Evidence and brand
@@ -42,6 +65,10 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | iTested badge "Coming Soon" (AlphaWave) | level D, no report | evidence levels |
 | ConsumerLab reports a failure but the product is paywalled | `failed_independent_test: null`, manual review | brand-checks.md |
 | Level A only on a product with Prop 65 | weights as without level A (25/20/20/20/15) | stage 4 (automated test) |
+| IFOS lists this product with an unexpired lot and a report | level A; the lot date is an expiry date, not `test_year` | evidence levels |
+| IFOS logo, but only the raw material supplier is in the registry (CGN Omega 800, Doctor's Best) | at most C | evidence levels |
+| Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand | brand-checks.md |
+| Oxidation test known only from a forum retelling | not scored, named in the output with its source | independent sources |
 | Creavitalis® raw material | reference raw material (AlzChem), same as Creapure® | reference raw material |
 | NSF or GMP badge in the iHerb page header or footer | doesn't count (search only inside product blocks) | products.js |
 
@@ -50,6 +77,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties table |
 | "Side effects" theme matched in a review saying it "reduces heart palpitations" | false match, doesn't count (confirm themes by reading) | stage 3 |
+| "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
 | One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |
 
 ## Rating floor and complaints

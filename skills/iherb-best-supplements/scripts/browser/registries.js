@@ -3,6 +3,10 @@
 //   on oag.ca.gov:   await ihP65('NOW Health Group')       — Prop 65 notices within 5 years
 //   on www.fda.gov:  await ihFDA('Thorne Research')        — warning letters
 //   on nsfsport.com/certified-products/search-results.php: ihNSF('creatine', 'Thorne|BUBS')
+//   on listings.nsf.org/certified-products-systems?q=NAME (wait 6 s): ihNSFlistings()
+//     — all NSF programs: Contents Certified (NSF/ANSI 173), Sport (306), GMP (455-2). One query per page load
+//   on certifications.nutrasource.ca/certified-products: ihIFOSload(), after 30–40 s ihIFOSbrands('carlson|viva'),
+//     then await ihIFOS('CRLL', 'omega|epa')  — IFOS lots with expiry dates and report links
 // Search by both the brand and the legal entity / owner (Optimum Nutrition → Glanbia Performance Nutrition,
 // Nutricost → eSupplements, MegaFood → FoodState, NOW → NOW Health Group).
 // Output is stripped of characters that make the tool hide a line as "cookie data".
@@ -57,6 +61,40 @@
       out.push(clean(`${x.innerText.trim().slice(0, 50)} :: ${(t.match(/Brand.{0,350}/) || [''])[0]}`));
     }
     return out.join('\n') || 'no records';
+  };
+  // NSF listings: the old info.nsf.org no longer opens (certificate error, December 2026).
+  window.ihNSFlistings = () => {
+    const t = document.body.innerText.replace(/\s+/g, ' ');
+    if (/couldn.t show results|No Records Found/i.test(t)) return ['0 results'];
+    const i = t.search(/\d+ result\(s\) found/); if (i < 0) return ['not loaded yet: wait and repeat'];
+    const s = clean(t.slice(i).split(/To see which products have had/)[0]).slice(0, 4500);
+    return s.match(/.{1,950}/g);
+  };
+
+  // IFOS registry (fish oils). The brand list loads on scrolling; brand and product pages are plain HTML.
+  window.ihIFOSload = () => {
+    clearInterval(window.ihIFOSt);
+    window.ihIFOSt = setInterval(() => { window.scrollTo(0, document.body.scrollHeight); setTimeout(() => window.scrollBy(0, -600), 300); }, 900);
+    return 'loading: poll ihIFOSbrands()';
+  };
+  window.ihIFOSbrands = (re = '.') => {
+    const m = {};
+    document.querySelectorAll('a[href*="brand?id="]').forEach((a) => { const n = a.textContent.trim(); if (n) m[a.href.split('id=')[1]] = n; });
+    return [`${Object.keys(m).length} brands loaded`, ...Object.entries(m).filter(([, n]) => new RegExp(re, 'i').test(n)).map(([k, n]) => `${k} ${n}`)];
+  };
+  window.ihIFOS = async (brandId, productRe = '.') => {
+    const page = async (u) => new DOMParser().parseFromString(await (await fetch(u)).text(), 'text/html');
+    const d = await page('/certified-products/brand?id=' + brandId); const out = [];
+    const ps = new Map([...d.querySelectorAll('a[href*="product?id="]')].map((a) => [a.getAttribute('href').split('id=')[1], a.textContent.trim()]).filter(([, n]) => n));
+    for (const [id, name] of ps) {
+      if (!new RegExp(productRe, 'i').test(name)) continue;
+      const x = await page('/certified-products/product?id=' + id);
+      // #ReportIfos — IFOS only: the same page may also hold krill (IKOS), algae or non-GMO reports.
+      const lots = [...x.querySelectorAll('#ReportIfos option')].filter((o) => /pdf/i.test(o.value));
+      // The date in brackets is the lot's EXPIRY date, not the test date.
+      out.push(clean(`${id} ${name}: lots ${lots.length}`) + (lots.length ? ` | ${clean(lots[0].textContent)} | andi.nutrasource.ca/files/${lots[0].value}` : ' | no IFOS reports'));
+    }
+    return out.length ? out : ['no products'];
   };
   return 'registries ready';
 })();

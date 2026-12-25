@@ -6,6 +6,9 @@
 //      eval('(' + sessionStorage.ihReviewsSrc + ')()')   (the file saves itself to sessionStorage)
 //   3. same for p=2 (20 reviews are usually enough); move on to the next product
 // Summary: ihReviewsSummary() — after running the file on any page of the same site.
+// Before the first page set the substance's normal properties as a regex (SKILL.md table), e.g. for fish oil:
+//   sessionStorage.ihReviewsNormal = 'fishy|burps?|reflux|(big|large|huge) (capsules?|pills?|softgels?)'
+// These phrases are removed before the theme search, and so are negations ("no strange smell").
 // Results accumulate in sessionStorage.ihReviews and survive navigation. Reset: sessionStorage.removeItem('ihReviews').
 // Themes are only a hint: confirm each by reading the examples (ex); keywords give false matches.
 // For data.json: "low total" → low_reviews_total, "read" → low_reviews_read; themes → complaint_themes
@@ -17,19 +20,35 @@ function ihReviewsRun() {
   const THEMES = {
     fake: /fake|counterfeit|not original|not genuine|different (packaging|label) than/i,
     underfill: /half (full|empty)|weighed|weighs only|less than (stated|claimed|the label)|underfill|only \d+ ?g\b/i,
-    spoiled: /expired|spoil|mou?ld|rotten|bad smell|smells? (bad|strange|weird|off)|ammonia|fishy/i,
+    spoiled: /expired|spoil|mou?ld|rotten|rancid|oxidi[sz]ed|(bad|awful|strange) smell|smells? (bad|awful|strange|weird|off|rancid)|ammonia/i,
     foreign: /foreign|particles?|black (spots?|specks?)|insect|hair in/i,
     seal: /seal (was )?(broken|missing|open)|damaged|leak/i,
     side: /stomach|bloat|diarr|nause|acne|hair loss|headache|cramp|kidney|rash|allerg|palpitat|insomnia/i,
     taste: /taste|bitter|gritty|sandy|dissolv|clump/i,
     noeffect: /no (effect|result)|didn.?t (work|notice|feel)|useless/i,
   };
+  const normal = sessionStorage.ihReviewsNormal ? new RegExp(sessionStorage.ihReviewsNormal, 'gi') : null;
+  // "Rancid" stays a complaint even next to a normal word: "rancid fishy taste".
+  const themeText = (c, theme) => {
+    let x = normal ? c.replace(normal, ' ') : c;
+    if (['spoiled', 'foreign', 'seal', 'side'].includes(theme)) {
+      x = x.replace(/\b(no|not|without|never|don'?t|doesn'?t|didn'?t|isn'?t|wasn'?t)\b[^.!?,;]{0,35}/gi, ' ');
+    }
+    return x;
+  };
+  // iHerb pins one or two popular old reviews above the filtered list, often with 5 stars: skip them.
+  const dropPinned = (cs) => {
+    const day = (c) => Date.parse((c.match(/^\w{3} \d{1,2},? \d{4}/) || [''])[0]);
+    let k = 0;
+    while (k < 2 && k + 1 < cs.length && cs.slice(k + 1).some((c) => day(c) > day(cs[k]))) k++;
+    return cs.slice(k);
+  };
   const t = document.body.innerText.replace(/\s+/g, ' ');
   const key = location.pathname;
   const out = { page: key.split('/').pop(), ok: /^\/r\//.test(key) };
   if (out.ok) {
     const total = (t.match(/Customer reviews \(([\d,]+)\)/) || [])[1] || '0';
-    const chunks = t.split(/Posted on /).slice(1).map((c) => c.split(/Disclaimer|Report issue/)[0]);
+    const chunks = dropPinned(t.split(/Posted on /).slice(1).map((c) => c.split(/Disclaimer|Report issue/)[0].trim()));
     const acc = JSON.parse(sessionStorage.ihReviews || '{}');
     const a = acc[key] || { total, n: 0, themes: {}, ex: [], seen: [] };
     for (const c of chunks) {
@@ -37,7 +56,7 @@ function ihReviewsRun() {
       if (a.seen.includes(sig)) continue; // rerunning on the same page doesn't double the count
       a.seen.push(sig); a.n++;
       for (const [k, re] of Object.entries(THEMES)) {
-        if (re.test(c)) {
+        if (re.test(themeText(c, k))) {
           a.themes[k] = (a.themes[k] || 0) + 1;
           if (k !== 'taste' && a.ex.length < 30) a.ex.push(`${k}: ${c.replace(/^\w{3} \d+ \d{4} /, '').slice(0, 160)}`);
         }

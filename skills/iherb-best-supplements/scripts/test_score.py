@@ -120,6 +120,59 @@ class DoseFitTest(unittest.TestCase):
         self.assertEqual(self.fit(400)[0], "over")
 
 
+class UnitsPerDoseTest(unittest.TestCase):
+    """Convenience: one or two units per dose keep the full score, more lose it. Powder isn't affected."""
+
+    def one(self, **kw):
+        return score.prepare([item("X", "X", "C", 30, 100, **kw)])[0]
+
+    def test_two_units_keep_full_score_three_and_four_lose_it(self):
+        fits = [self.one(form="capsule", unit_amount=u, dose=600)["_fit"] for u in (600, 300, 200, 150)]
+        self.assertEqual(fits, ["exact", "exact", "few", "many"])
+
+    def test_powder_has_no_units(self):
+        self.assertEqual(self.one()["_fit"], "exact")
+
+    def test_by_amount_is_not_rounded_to_whole_units(self):
+        # Viva Naturals: 1.035 g per softgel at $ per 1 g used to be "over" and lost 4.5 points
+        i = self.one(form="by_amount", unit_amount=1.035, dose=1)
+        self.assertEqual(i["_fit"], "exact")
+        self.assertAlmostEqual(i["_ppd"], 30 / 103.5)
+
+    def test_by_amount_units(self):
+        fits = [self.one(form="by_amount", unit_amount=u, dose=1)["_fit"] for u in (0.75, 0.5, 0.375, 0.3)]
+        self.assertEqual(fits, ["exact", "exact", "few", "many"])
+
+    def test_unknown_form_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.one(form="softgel", unit_amount=1, dose=1)
+
+
+class DedupeTest(unittest.TestCase):
+    """One product — one row, the largest package."""
+
+    def names(self, *items):
+        kept, dropped = score.dedupe(score.prepare(list(items)), {}, 2026)
+        return [i["name"] for i in kept], [i["name"] for i, _ in dropped]
+
+    def test_largest_package_wins_even_if_dearer_per_dose(self):
+        self.assertEqual(self.names(item("90", "N", "D", 10, 90, product="U"),
+                                    item("180", "N", "D", 30, 180, product="U")), (["180"], ["90"]))
+
+    def test_same_size_best_score_wins(self):
+        self.assertEqual(self.names(item("fish gelatin", "N", "D", 36, 180, product="U"),
+                                    item("bovine", "N", "D", 29, 180, product="U"))[0], ["bovine"])
+
+    def test_package_without_prop65_wins(self):
+        self.assertEqual(self.names(item("1 kg", "N", "D", 30, 1000, product="U", prop65=True),
+                                    item("300 g", "N", "D", 15, 300, product="U"))[0], ["300 g"])
+
+    def test_different_products_and_brands_stay(self):
+        kept, dropped = self.names(item("a", "N", "D", 1, 1, product="U"), item("b", "N", "D", 1, 2, product="V"),
+                                   item("c", "M", "D", 1, 3, product="U"), item("d", "N", "D", 1, 4))
+        self.assertEqual((len(kept), dropped), (4, []))
+
+
 class Prop65OrderTest(unittest.TestCase):
     def test_prop65_goes_last_despite_higher_score(self):
         items = score.prepare([item("Best", "Best", "A", 20, 1000, prop65=True, test_year=2026,
@@ -175,6 +228,31 @@ class CreatineRegressionTest(unittest.TestCase):
         brands = {n: nb.row_to_brand(brand_to_row(n, b)) for n, b in self.data["brands"].items()}
         self.assertEqual(brands, self.data["brands"])
         self.assertEqual(self.ranked(brands)[0], self.ranked(self.data["brands"])[0])
+
+
+class Omega3RegressionTest(unittest.TestCase):
+    """Frozen omega-3 run of 2026-12-25 (fish oil concentrate, $ per 1 g EPA+DHA, by_amount)."""
+
+    def test_order(self):
+        with open(os.path.join(FIXTURES, "omega3-2026-12.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        items = score.prepare(data["items"])
+        w, no_a = score.weights_for(items, 2026)
+        order = [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
+        self.assertFalse(no_a)
+        self.assertEqual(order[:5], ["Theralogix", "Viva Naturals", "Sports Research", "InnovixLabs", "Carlson"])
+        self.assertEqual(order[-2:], ["BPN", "Legion"])  # Prop 65 on iHerb — at the end
+
+
+class TheanineRegressionTest(unittest.TestCase):
+    def test_order(self):
+        with open(os.path.join(FIXTURES, "theanine-2026-12.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        items = score.prepare(data["items"])
+        w, _ = score.weights_for(items, 2026)
+        order = [p["best"]["brand"] for p in score.rank(score.criteria(items, {}, 2026), w)]
+        self.assertEqual(order, ["Sports Research", "California Gold Nutrition", "Doctor's Best",
+                                 "Source Naturals", "Swanson"])
 
 
 class ComplaintsTest(unittest.TestCase):

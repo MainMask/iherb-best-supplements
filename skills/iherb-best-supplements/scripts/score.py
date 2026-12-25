@@ -32,9 +32,16 @@ data.json:
                                      # for powder — total substance in the same units as the dose
       "unit_amount": 150,            # substance per unit (mg); not needed for powder
       "dose": 200,                   # typical dose in the same units (mg, g)
-      "form": "capsule",             # capsule (can't split) / tablet (can split) / powder
+      "form": "capsule",             # capsule (can't split) / tablet (can split) / powder /
+                                     # by_amount — price per amount of the active substance, for
+                                     # categories without one exact dose (omega-3: $ per 1 g EPA+DHA):
+                                     # dose = that amount, unit_amount = active per unit, same units.
+                                     # Nothing is rounded to whole units
       # Instead of these fields you may set "dose_fit" and "price_per_dose" by hand (old format).
 
+      "product": "TherOmega",        # optional: the same value within a brand = the same product in
+                                     # different packages, gelatin, coating or flavor. The script keeps
+                                     # one row: no Prop 65, then the largest package, then the best score
       "prop65": false,               # Prop 65 on the product itself (iHerb or brand site): the
                                      # product goes after all products without Prop 65 (old name prop65_shown)
       "rating": 4.6,
@@ -46,6 +53,8 @@ data.json:
                                      # Serious: fake, foreign, spoiled, seal, underfill.
                                      # Minor: side (beyond normal for the substance), taste, noeffect, other.
                                      # Leave out the substance's normal properties (SKILL.md table).
+                                     # Read the reviews and found nothing — {} (a missing field means
+                                     # "not read yet").
                                      # Old format: "complaints_penalty": 0–5 instead of themes.
       "first_available": "2026-04"   # "First available" from the iHerb page (YYYY-MM); used for
                                      # the "new product" flag, doesn't affect scores
@@ -77,6 +86,9 @@ Complaint penalty (subtracted from the Reviews score): a theme counts from 3 rev
 themes 10 + 5 per review over 3 (all serious together ≤ 30), minor themes 2 + 1 per review over 3
 (together ≤ 5). A serious theme with 5+ reviews is flagged for manual review: the user decides
 whether the product stays in the top.
+Dose fit (Composition): exact +30 — the dose is one or two whole units (or powder); few +10 — three
+units; many 0 — four or more; split +10; over 0 — can't be made from whole units. In by_amount
+mode the number of units is dose / unit_amount: up to 2 exact, up to 3 few, more — many.
 The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
 Output is in English for the agent; the agent reports to the user in Russian.
 """
@@ -88,7 +100,9 @@ import sys
 
 LEVEL_SCORE = {"A": 90, "B": 65, "C": 35, "D": 15}
 LEVEL_ORDER = "ABCD"
-DOSE_FIT_SCORE = {"exact": 30, "split": 10, "over": 0}
+DOSE_FIT_SCORE = {"exact": 30, "few": 10, "split": 10, "over": 0, "many": 0}
+UNITS_EASY = 2              # up to 2 units per dose — full score for convenience
+UNITS_FEW = 3               # up to 3 — "few"; more — "many"
 
 BASE_WEIGHTS = {"quality": 40, "brand": 15, "composition": 15, "price": 15, "reviews": 15}
 NO_A_WEIGHTS = {"quality": 25, "brand": 20, "composition": 20, "price": 20, "reviews": 15}
@@ -129,6 +143,11 @@ def brand_of(i):
 
 # ---------- price and dose fit ----------
 
+def units_fit(n):
+    """Convenience: how many capsules or tablets make the dose."""
+    return "exact" if n <= UNITS_EASY + EPS else "few" if n <= UNITS_FEW + EPS else "many"
+
+
 def price_and_fit(i, price):
     """(dose fit, $ per dose, note) from raw fields or the old manual fields."""
     if "units" in i and "dose" in i:
@@ -136,12 +155,17 @@ def price_and_fit(i, price):
         form = i.get("form", "capsule")
         if form == "powder":
             return "exact", price * dose / units, "powder"
+        if form not in ("capsule", "tablet", "by_amount"):
+            sys.exit(f"{i['name']}: form must be capsule / tablet / powder / by_amount, not {form!r}")
         u = float(i["unit_amount"])
+        if form == "by_amount":
+            n = dose / u
+            return units_fit(n), price * dose / (units * u), f"{n:.1f} units per {dose:g}"
         per_unit = price / units
         n = dose / u
         if abs(n - round(n)) < EPS and round(n) >= 1:
             k = int(round(n))
-            return "exact", per_unit * k, f"{k} units" if k > 1 else "1 unit"
+            return units_fit(k), per_unit * k, f"{k} units" if k > 1 else "1 unit"
         if form == "tablet" and u > dose and abs(u / dose - round(u / dose)) < EPS:
             return "split", per_unit * dose / u, f"1/{int(round(u / dose))} tablet"
         k = math.ceil(dose / u - EPS)
@@ -150,7 +174,7 @@ def price_and_fit(i, price):
         sys.exit(f"{i['name']}: needs price + units + unit_amount + dose (or price_per_dose and dose_fit)")
     fit = i.get("dose_fit") or ("exact" if i.get("dose_matches") else "over")
     if fit not in DOSE_FIT_SCORE:
-        sys.exit(f"{i['name']}: dose_fit must be exact / split / over, not {fit!r}")
+        sys.exit(f"{i['name']}: dose_fit must be one of {', '.join(DOSE_FIT_SCORE)}, not {fit!r}")
     ppd = i["price_per_dose"]
     if price is not None and i.get("price") and price != i["price"]:
         ppd = ppd * price / i["price"]
@@ -355,6 +379,25 @@ def rank(rows, w):
     return places
 
 
+def dedupe(items, brands, year):
+    """One product — one row. Products of one brand with the same "product" value differ only in
+    package, gelatin, coating or flavor: keep the one without Prop 65, then the largest package,
+    then the best score. Returns (kept, [(dropped, kept instead)])."""
+    groups = {}
+    for i in items:
+        if i.get("product"):
+            groups.setdefault((brand_of(i), i["product"]), []).append(i)
+    if not any(len(g) > 1 for g in groups.values()):
+        return items, []
+    w, _ = weights_for(items, year)
+    tot = {id(i): total(r, w) for i, r in zip(items, criteria(items, brands, year))}
+    drop = {}
+    for g in groups.values():
+        best = max(g, key=lambda i: (not has_prop65(i), float(i.get("units", 0)), tot[id(i)]))
+        drop.update({id(i): (i, best) for i in g if i is not best})
+    return [i for i in items if id(i) not in drop], list(drop.values())
+
+
 def weights_for(items, year):
     # Like the price and review baselines, the weights decision uses products without Prop 65:
     # otherwise a lone A product at the end of the top would change the weights for everyone.
@@ -508,6 +551,13 @@ def main():
     if not items:
         sys.exit("No products left after the rating floor.")
     prepare(items)
+    items, dropped = dedupe(items, brands, year)
+    if dropped:
+        print("Same product, another package or version — not in the top (mention a cheaper one in pros/cons):")
+        for i, best in dropped:
+            print(f"  {i['name']} (${i['_ppd']:.3f}) → {best['name']} (${best['_ppd']:.3f})"
+                  + (" — CHEAPER per dose" if i["_ppd"] < best["_ppd"] - EPS else ""))
+        print()
 
     if opts["shortlist"] is not None:
         w, _ = weights_for(items, year)

@@ -11,7 +11,7 @@ A run takes long and the browser extension may stop responding (computer asleep,
 - Run long `fetch` loops (catalog, dozens of product pages) in the background and don't wait for them in one call: a call that waits for the whole loop times out after about 45 s, although the loop keeps running. Pattern: start `(async () => { … })()`, immediately return `'started'`, then poll a progress counter.
 - Put a timeout on every request (`AbortController`, 20 s) and keep at most 3–4 requests in parallel: otherwise one hung request stalls the whole loop.
 - Store results in `window` (lives until you leave the page) or `sessionStorage` (survives navigation within the site). After each stage also save a digest to the working folder so you can resume after a disconnect.
-- Tool output is truncated at about 1,500 characters, and lines that look like cookies or query strings may be hidden entirely. Print short lines in parts, and keep only letters, digits and simple punctuation in the output.
+- One string in the tool output is cut at 1,000 characters (return an array of shorter strings instead), and lines that look like cookies or query strings may be hidden entirely. Print short lines in parts, and keep only letters, digits and simple punctuation in the output.
 - In `browser_batch`, actions after navigating to another site don't run: one batch per site.
 
 ## Embedded page data (checked 2026-12-13)
@@ -26,6 +26,8 @@ Useful when a script breaks and you need another source:
   - `a.absolute-link` or `a.product-link`: `title` attribute — name, `href` — path `/pr/...` (convert the link to www.iherb.com);
   - `.rating-count`: `title` attribute like "4.7/5 - 1,234 Reviews" — rating and labeled review count;
   - "Notify me" / "Out of stock" in the card text — out of stock.
+- `catalog.js` takes the category's options: `format`, `flavored`, `keep`, `exclude`. Set them from the preset; without `format` nothing is dropped by format.
+- The category can miss products that iHerb sells (Legion Triton fish oil, December 2026): run `ihCatalog.search([...])` and look through `list(0, 40, 'extra')`.
 - Screen out blends by keywords (with, &, +, plus, GABA, magnesium, caffeine, melatonin, gummies, chewable, drops, liquid, powder, lozenge…), and look through the screened-out ones by eye. Keywords give false matches: "hydration" catches "monohydrate", "with" catches "Made with Creapure®". Match on word boundaries (`\bhydration`) and check excluded listings with reference raw material separately.
 - Check candidates' Supplement Facts by loading product pages in the same background loop. The words "NSF", "ISO", "GMP", "iTested", "Informed" appear in the header and footer of every iHerb page — search for them only inside product blocks (Overview, Supplement Facts, Certifications), otherwise every product "has" them.
 
@@ -40,7 +42,7 @@ If USD can't be obtained, don't convert the regional price; mark it «≈» with
 Which price to take:
 - `price` — the current page price without promo codes ("code …") and without in-cart-only discounts ("Save 25% in cart"): not everyone sees them, and not always.
 - `regular_price` — the regular price if the page shows a sale ("48% off $24.40"). The script checks itself whether the product stays in the top without the sale.
-- For price, the best-value size in stock.
+- For price, the largest package in stock (SKILL.md, Stage 1).
 
 ## iHerb product page
 Needed: exact name, size, availability (In stock / Out of stock / Discontinued; HTTP 410 — discontinued), rating and labeled review count, full Supplement Facts (a second active ingredient = blend), other ingredients, raw material, testing claims, Prop 65, "First available". The fetcher usually doesn't expand the collapsible "Certifications" and "Quality standards & manufacturing" sections — if the evidence level depends on them, open the page in the browser.
@@ -53,6 +55,9 @@ iHerb reviews load via script: `fetch` of the reviews page doesn't return them, 
 - Sometimes navigation opens another page (a reviewer's profile) — check `location.pathname` before parsing.
 - Confirm keyword-found themes by reading the text (penalty rules are in SKILL.md).
 Finalists only (places 1–12 after the first full scoring).
+
+## Prop 65 wording
+A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. Tobias) says the opposite. `products.js` marks such pages `P65?` — read the sentence. A warning says the product "can expose you to chemicals … known to the State of California".
 
 ## Brand site
 - Don't guess the product page address: find it by search (WebSearch restricted to the brand domain, then the site's own search `/search?q=…`).

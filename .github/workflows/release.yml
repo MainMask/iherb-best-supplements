@@ -27,7 +27,9 @@ jobs:
           # release notes: only this version's section of the changelog
           awk -v v="## ${tag#v}" 'index($0,v)==1{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
       - name: Tests
-        run: python3 skills/iherb-best-supplements/scripts/test_score.py
+        run: |
+          python3 skills/iherb-best-supplements/scripts/test_score.py
+          node skills/iherb-best-supplements/scripts/test_browser.js
       - name: Pack the skill
         run: |
           cd skills
