@@ -51,6 +51,8 @@ Which price to take:
 ## iHerb product page
 Needed: exact name, size, availability (In stock / Out of stock / Discontinued; HTTP 410 — discontinued), rating and labeled review count, full Supplement Facts (a second active ingredient = blend), other ingredients, raw material, testing claims, Prop 65, "First available". The fetcher usually doesn't expand the collapsible "Certifications" and "Quality standards & manufacturing" sections — if the evidence level depends on them, open the page in the browser.
 
+iTested reports: `products.js` returns their links in `itested` (images or PDFs, one per lot) and `list()` marks them `iT`. Open each and read the lab, lot, date, content and heavy metals; take the newest. An empty list means no report, whatever badge the page shows.
+
 ## Reviews
 iHerb reviews load via script: `fetch` of the reviews page doesn't return them, and `ugc/api` answers 404. So open the page in the browser and read the text after it loads.
 - URL with the needed filter (a regional version works too): `/r/{same path}/{ID}?sort=2&ratings=1&ratings=2&ratings=3&isshowtranslated=true&p=1`. `sort=2` — newest first; `ratings` — 1–3 stars; `isshowtranslated=true` — machine translation to English, handy for theme search; `p` — page of 10 reviews. The top of the page shows "Customer reviews (N)": how many such reviews exist in total.
@@ -69,4 +71,5 @@ A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. 
 - A "California Prop 65" link in the site footer and generic "read labels, warnings…" are not a product warning. Check which block the match is in.
 - If the brand is an iHerb private label (California Gold Nutrition and other iHerb Brands), the brand site = iHerb; say so in the Prop 65 line.
 - No product page on the site (site search and search results found nothing) — the product is not demoted: "not checked on the brand site: no product page", add to manual review with a link to the site.
+- Discontinuation: look for "discontinued" and "while supplies last" on the brand's product page. iHerb may not say it: in December 2026 Vitacost D3 was being discontinued on vitacost.com and "In stock" on iHerb.
 - Also look there for a "Certificate of Analysis" / "Lab results" link: a page with COAs by lot number means `public_coa` for the brand.

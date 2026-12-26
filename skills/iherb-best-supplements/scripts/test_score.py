@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -333,6 +334,40 @@ class Omega3RegressionTest(unittest.TestCase):
         w, _ = score.weights_for(items, 2026)
         order = [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
         self.assertEqual(order[5:8], ["OmegaVia", "Barlean's", "DaVinci"])
+
+
+class VitaminD3RegressionTest(unittest.TestCase):
+    """Frozen vitamin D3 run of 2026-12-26 (1000 and 2000 IU, $ per 2000 IU)."""
+
+    def setUp(self):
+        with open(os.path.join(FIXTURES, "vitamin-d3-2026-12.json"), encoding="utf-8") as f:
+            self.data = json.load(f)
+
+    def order(self):
+        items = score.prepare(self.data["items"])
+        w, no_a = score.weights_for(items, 2026)
+        return [p["best"]["brand"] for p in score.rank(score.criteria(items, self.data["brands"], 2026), w)], no_a
+
+    def test_order(self):
+        order, no_a = self.order()
+        self.assertFalse(no_a)  # the iTested report of California Gold Nutrition is level A
+        self.assertEqual(order[:4], ["California Gold Nutrition", "21st Century", "NatureWise", "Nature Made"])
+
+    def test_receipt_notice_would_cost_naturewise_a_place(self):
+        self.data["brands"]["NatureWise"]["prop65_actions"] = True
+        order, _ = self.order()
+        self.assertEqual(order[2:4], ["Nature Made", "NatureWise"])
+
+
+class PipeTest(unittest.TestCase):
+    @unittest.skipUnless(hasattr(signal, "SIGPIPE"), "POSIX only")
+    def test_closed_pipe_gives_no_traceback(self):
+        r, w = os.pipe()
+        os.close(r)
+        p = subprocess.run([sys.executable, SCRIPT, os.path.join(FIXTURES, "omega3-2026-12.json")],
+                           stdout=w, stderr=subprocess.PIPE, text=True)
+        os.close(w)
+        self.assertEqual(p.stderr, "")
 
 
 class OxidationTest(unittest.TestCase):

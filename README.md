@@ -1,6 +1,6 @@
 # iHerb Best Supplements
 
-An agent skill for Claude that builds an evidence-based **top-10 of supplements in an iHerb category** — creatine, L-theanine, caffeine, omega-3 or any other — and keeps it up to date.
+An agent skill for Claude that builds an evidence-based **top-10 of supplements in an iHerb category** — creatine, L-theanine, caffeine, omega-3, vitamin D3 or any other — and keeps it up to date.
 
 It doesn't rank by marketing badges or star ratings alone. Every product is scored on verifiable data: independent lab tests, the brand's regulatory history, the label, price per dose and what unhappy buyers actually report. All scoring is done by a script, so the same data always gives the same order.
 
@@ -59,7 +59,7 @@ skills/iherb-best-supplements/
     ├── notion_brands.py        # Notion brand database rows → score.py input
     ├── test_score.py           # automated tests of the scoring
     ├── test_browser.js         # automated tests of the browser scripts' parsing rules
-    ├── fixtures/               # frozen real runs (creatine, L-theanine, omega-3, Dec 2026)
+    ├── fixtures/               # frozen real runs (creatine, L-theanine, omega-3, vitamin D3, Dec 2026)
     └── browser/                # JavaScript for Claude in Chrome: catalog, products, reviews, registries
 ```
 
@@ -70,7 +70,7 @@ python3 skills/iherb-best-supplements/scripts/test_score.py
 node skills/iherb-best-supplements/scripts/test_browser.js
 ```
 
-The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip, duplicate packages, and frozen creatine, L-theanine and omega-3 runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
+The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip, duplicate packages, and frozen creatine, L-theanine, omega-3 and vitamin D3 runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
 
 ## Limitations
 

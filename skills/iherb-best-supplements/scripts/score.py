@@ -107,6 +107,7 @@ Output is in English for the agent; the agent reports in the user's language.
 import datetime
 import json
 import math
+import signal
 import statistics
 import sys
 
@@ -740,4 +741,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if hasattr(signal, "SIGPIPE"):  # "score.py data.json | head" must not end in a traceback
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     main()

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 — 2026-12-26
+
+After a test run on vitamin D3. The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 the new rules move California Gold Nutrition from 4th place to 1st (iTested) and put NatureWise ahead of Nature Made (receipt notice).
+
+Rules:
+- An iTested report is level A if it shows an outside lab, the lot, the measured content and heavy metals; otherwise C. The output says that iTested is iHerb's own program. Before, the definitions of A and C contradicted each other.
+- Discontinuation is checked on the brand site before scoring: iHerb showed Vitacost D3 as "In stock" while the brand was discontinuing it.
+- Certification registries are searched before the shortlist, by every spelling of the substance and by brand, through all result pages.
+- A Prop 65 notice about a receipt, packaging or an accessory no longer lowers the Brand score.
+- New preset: vitamin D3.
+
+Scripts:
+- `products.js` collects links to iTested reports (`itested`, flag `iT`).
+- `score.py` no longer ends in a traceback when its output is cut with `head`.
+- New frozen run and tests: vitamin D3.
+
 ## 1.4.0 — 2026-12-25
 
 After a second test run on omega-3. The frozen creatine, L-theanine and omega-3 tops don't change; with measured oxidation filled in, DaVinci drops from 6th to 8th in omega-3.

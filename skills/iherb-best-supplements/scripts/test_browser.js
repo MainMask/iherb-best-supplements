@@ -59,6 +59,12 @@ test('products: regional price, currency and stock', () => {
   assert.equal(ihProducts.offer([]).price, null);
 });
 
+test('products: iTested report links; an empty list is only a badge', () => {
+  const url = 'https://cloudinary.images-iherb.com/image/upload/f_auto,q_auto:eco/images/cgn/cgn01180/l/211.jpg';
+  assert.deepEqual([...ihProducts.itested(JSON.stringify([url]))], [url]);
+  for (const raw of ['[]', '', null, 'not json', '{}']) assert.equal(ihProducts.itested(raw).length, 0);
+});
+
 const reg = load('registries.js');
 test('registries: FDA page that did not load is not "no letters"', () => {
   assert.equal(reg.ihFDAok(true, '"Theralogix"', 'Theralogix'), true);
