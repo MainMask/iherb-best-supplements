@@ -24,7 +24,7 @@ function ihReviewsRun() {
     foreign: /foreign|particles?|black (spots?|specks?)|insect|hair in/i,
     seal: /seal (was )?(broken|missing|open)|damaged|leak/i,
     side: /stomach|bloat|diarr|nause|acne|hair loss|headache|cramp|kidney|rash|allerg|palpitat|insomnia/i,
-    taste: /taste|bitter|gritty|sandy|dissolv|clump/i,
+    taste: /(bad|awful|terrible|horrible|nasty|disgusting|unpleasant|strange|weird|chemical|metallic) (after)?taste|not (a )?(good|nice|pleasant|great) taste|tastes? (is |was |really |very |so |too )*(bad|awful|terrible|horrible|nasty|disgusting|unpleasant|strange|weird)|bitter|gritty|sandy|(not|n.?t|never|hard to|poorly|barely) (fully |completely |really |even )?dissolv|clump/i,
     noeffect: /no (effect|result)|didn.?t (work|notice|feel)|useless/i,
   };
   const normal = sessionStorage.ihReviewsNormal ? new RegExp(sessionStorage.ihReviewsNormal, 'gi') : null;
@@ -34,6 +34,7 @@ function ihReviewsRun() {
     if (['spoiled', 'foreign', 'seal', 'side'].includes(theme)) {
       x = x.replace(/\b(no|not|without|never|don'?t|doesn'?t|didn'?t|isn'?t|wasn'?t)\b[^.!?,;]{0,35}/gi, ' ');
     }
+    if (theme === 'taste') x = x.replace(/\b(no|not|without|never|don'?t|doesn'?t|isn'?t|wasn'?t) (\w+ ){0,2}((after)?taste|bitter\w*|clump\w*|gritty|sandy)/gi, (s) => (/\b(good|nice|pleasant|great)\b/i.test(s) ? s : ' '));
     return x;
   };
   // iHerb pins one or two popular old reviews above the filtered list, often with 5 stars: skip them.
@@ -58,7 +59,7 @@ function ihReviewsRun() {
       for (const [k, re] of Object.entries(THEMES)) {
         if (re.test(themeText(c, k))) {
           a.themes[k] = (a.themes[k] || 0) + 1;
-          if (k !== 'taste' && a.ex.length < 30) a.ex.push(`${k}: ${c.replace(/^\w{3} \d+ \d{4} /, '').slice(0, 160)}`);
+          if (a.ex.filter((e) => e.startsWith(`${k}:`)).length < 6) a.ex.push(`${k}: ${c.replace(/^\w{3} \d+ \d{4} /, '').slice(0, 160)}`);
         }
       }
     }

@@ -53,6 +53,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | No region named | US, USD | parameters |
 | Links from am.iherb.com | prices, currency and stock of that region; nothing converted | parameters, iherb-access.md |
+| The cheapest product is on a 40 % sale | others' Price scores are counted from its regular price; it scores 100 | stage 4 (automated test) |
+| US top, products collected on a regional site | the US version searched too: it has US-only listings | iherb-access.md |
 | Prices in two currencies in one file | the script stops | score.py (automated test) |
 | October copy shows $56.62, live pages of other sizes show $78.97 (Sports Research ×180) | $78.97; `price_date` = today | iherb-access.md (automated test — flag) |
 | "Rank my five links", one isn't a concentrate | it stays, with the reason in cons; nothing is added | short scenarios |
@@ -90,8 +92,11 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | NSF record for a 450 g tub, iHerb sells 500 g (Sports Research) | certificate doesn't carry over → level C | evidence levels |
 | iTested badge "Coming Soon" (AlphaWave) | level D, no report | evidence levels |
-| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level A with `test_year`, "iHerb's own program, one lot" in pros | evidence levels (automated test — D3 order) |
+| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level B with `test_year`, "iHerb's own program, one lot" in pros; weights as without level A | evidence levels (automated test — D3 order) |
 | iTested report without the lot, the lab name or heavy metals | level C | evidence levels |
+| COA lookup by lot number on the brand site (Nordic Naturals, NutraBio), no report opened | level D; `public_coa: true` for the brand | evidence levels |
+| Class II recall: one lot of another strength mislabeled (21st Century D3, 2021) | no penalty, named in cons | brand-checks.md |
+| Brand with 0 points in the top 10 on price (Micro Ingredients) | stays, flagged in cons, never recommended | stage 4 (automated test) |
 | iTested badge on the page, `itested` empty | level D | iherb-access.md (automated test) |
 | NSF search for "vitamin d3" doesn't show 21st Century | search by other spellings and by brand before the shortlist | stage 3, brand-checks.md |
 | ConsumerLab reports a failure but the product is paywalled | `failed_independent_test: null`, manual review | brand-checks.md |
@@ -116,6 +121,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties table |
 | "Side effects" theme matched in a review saying it "reduces heart palpitations" | false match, doesn't count (confirm themes by reading) | stage 3 |
+| "Taste is good", "tasteless", "dissolves well" | not a complaint | reviews.js (automated test) |
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
 | Certified creatine with 13–21 reviews (MegaFood, BUBS) vs one with a longer history | loses up to 4.5 points, fading to zero at 50 reviews; not banned from first place, flagged as new | stage 4 (automated test) |
 | One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |

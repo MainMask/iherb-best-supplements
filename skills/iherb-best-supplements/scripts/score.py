@@ -145,6 +145,7 @@ THEME_MIN = 3               # a theme counts from this many reviews
 SERIOUS_BASE, SERIOUS_STEP, SERIOUS_CAP = 10, 5, 30
 MINOR_BASE, MINOR_STEP, MINOR_CAP = 2, 1, 5
 SERIOUS_MANUAL = 5          # serious theme with this many reviews — manual review
+WEAK_BRAND = 10             # Brand score up to this in the top 10 — flagged, never recommended
 LOW_SHARE_FLAG = 1.5        # 1–3★ share this many times above the category median — flag
 LOW_SHARE_MIN = 0.10        # ...and at least this share
 EPS = 1e-9
@@ -373,7 +374,8 @@ def criteria(items, brands, year, price_key="_ppd"):
     # Price and review baselines use products without Prop 65 only, so products at the end
     # of the top don't change the others' scores and order.
     base = [i for i in items if not has_prop65(i)] or items
-    pmin = min(i.get(price_key, i["_ppd"]) for i in base)
+    # Regular prices: a sale on one product must not lower everyone else's Price score.
+    pmin = min(i.get("_ppd_regular", i["_ppd"]) for i in base)
     reps = brand_representatives(base)
     c_mean = statistics.mean(i["rating"] for i in reps)
     m = statistics.median(i["reviews"] for i in reps)
@@ -716,6 +718,12 @@ def main():
     lflags = [f for f in lflags if not f.startswith("penalties")]
     if lflags:
         print(f"Leader {leader}: {'; '.join(lflags)} — say so in the output.")
+
+    weak = [(n, p["best"]["brand"], p["best"]["brand_score"]) for n, p in enumerate(ranked[:10], 1)
+            if p["best"]["brand_score"] <= WEAK_BRAND + EPS]
+    if weak and brands:
+        print(f"\nWeak brands in the top 10 (Brand ≤ {WEAK_BRAND}) — say so in cons, don't recommend: "
+              + "; ".join(f"#{n} {b} ({s:.0f})" for n, b, s in weak))
 
     newf = {i["name"]: new_product_flag(i, today) for i in items}
     top3_new = [(p["best"]["brand"], newf[p["best"]["name"]]) for p in ranked[:3] if newf[p["best"]["name"]]]

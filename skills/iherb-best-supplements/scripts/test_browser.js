@@ -95,6 +95,12 @@ test('reviews: normal properties and negations are not complaints', () => {
 test('reviews: "didn\'t work" still counts as no effect', () => {
   assert.equal(reviews(["Dec 7, 2026 Italy It didn't work for me"]).themes.noeffect, 1);
 });
+test('reviews: neutral and good taste is not a complaint', () => {
+  const a = reviews(['Dec 7, 2026 Italy The taste is good', 'Dec 6, 2026 Korea tasteless, dissolves well', 'Dec 5, 2026 Japan no bitter taste',
+    'Dec 4, 2026 Oman does not dissolve', 'Dec 3, 2026 Spain awful aftertaste', 'Dec 2, 2026 Chile It tastes really bad']);
+  assert.equal(a.themes.taste, 3);
+  assert.equal(a.ex.filter((e) => e.startsWith('taste:')).length, 3);
+});
 test('reviews: pinned old reviews above the list are skipped', () => {
   const a = reviews(['Jun 20, 2024 Slovakia best oil, expired never', 'Dec 15, 2026 Oman ok', 'Dec 14, 2026 Oman ok']);
   assert.equal(a.n, 2);

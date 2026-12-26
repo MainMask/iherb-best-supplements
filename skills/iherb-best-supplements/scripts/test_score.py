@@ -350,13 +350,25 @@ class VitaminD3RegressionTest(unittest.TestCase):
 
     def test_order(self):
         order, no_a = self.order()
-        self.assertFalse(no_a)  # the iTested report of California Gold Nutrition is level A
-        self.assertEqual(order[:4], ["California Gold Nutrition", "21st Century", "NatureWise", "Nature Made"])
+        self.assertTrue(no_a)  # an iTested report of one lot is level B and doesn't switch the weights
+        self.assertEqual(order[:4], ["21st Century", "NatureWise", "California Gold Nutrition", "Nature Made"])
 
     def test_receipt_notice_would_cost_naturewise_a_place(self):
         self.data["brands"]["NatureWise"]["prop65_actions"] = True
-        order, _ = self.order()
-        self.assertEqual(order[2:4], ["Nature Made", "NatureWise"])
+        self.assertGreater(self.order()[0].index("NatureWise"), 1)
+
+    def test_weak_brand_is_flagged(self):
+        out = subprocess.run([sys.executable, SCRIPT, os.path.join(FIXTURES, "vitamin-d3-2026-12.json")],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("Weak brands in the top 10", out)
+        self.assertIn("Micro Ingredients (0)", out)
+
+
+class SalePriceBaseTest(unittest.TestCase):
+    def test_sale_does_not_lower_the_others(self):
+        rows = score.criteria(score.prepare([item("Sale", "Sale", "C", 15, 300, regular_price=30),
+                                             item("Same", "Same", "C", 30, 300)]), {}, 2026)
+        self.assertEqual([r["price"] for r in rows], [100, 100])
 
 
 class PipeTest(unittest.TestCase):

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.0 — 2026-12-26
+
+The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 the leader is 21st Century again; California Gold Nutrition is 3rd.
+
+Scoring:
+- A one-lot report ordered by the seller or the brand (iTested, a COA found by lot number) with an outside lab, lot, content and heavy metals is level B, not A as in 1.5.0: its numbers are open, but the tested lot was chosen by the seller and there is no ongoing control. It no longer switches the weights for the whole category.
+- The Price score is counted from the lowest regular price, so one product's sale doesn't lower all the others.
+- A brand with 10 points or fewer in the top 10 is flagged, named in cons and never recommended.
+
+Rules:
+- A Class II recall for wrong content or labeling of the same substance is named in cons, without a penalty.
+- A US top collected on a regional site also searches the US version: it has US-only listings (HTTP 451 on the regional site).
+- A brand's own list of products with Prop 65 warnings is checked first.
+
+Scripts:
+- `reviews.js`: neutral and good taste is no longer counted as a complaint; examples of taste complaints are kept.
+
 ## 1.5.0 — 2026-12-26
 
 After a test run on vitamin D3. The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 the new rules move California Gold Nutrition from 4th place to 1st (iTested) and put NatureWise ahead of Nature Made (receipt notice).

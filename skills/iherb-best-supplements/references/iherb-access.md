@@ -35,6 +35,8 @@ Useful when a script breaks and you need another source:
 If the region isn't US, open the products on its site in the browser (am.iherb.com and so on): `products.js` returns `price`, `currency` and `availability` from the page. Put the currency in `data.json` (`currency`). Prices of regions differ by more than the exchange rate, so they can change the order: in December 2026 Viva Naturals fish oil was 32 % cheaper per gram than Sports Research in the US and only 8 % cheaper on am.iherb.com. Never convert or mix them. A site can show a currency chosen by the user (rubles on am.iherb.com) — take it as is.
 
 ## USD prices (region US)
+A regional site hides products sold only in the US (December 2026: Mason and Nature Made D3 1000 IU × 300 were missing on am.iherb.com; a direct link there answers HTTP 451). For a US top, after the regional catalog search www.iherb.com too: the fetcher, or a browser that opens the US version, for the substance and for the brands found in the registries. If the US version can't be opened, say that US-only products may be missing.
+
 If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
 1. Category page 1 on www.iherb.com via the fetcher.
 2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in "Prices as of". Put the date into `price_date` (a live page — today).
@@ -68,6 +70,7 @@ A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. 
 ## Brand site
 - Don't guess the product page address: find it by search (WebSearch restricted to the brand domain, then the site's own search `/search?q=…`).
 - Brand sites often answer the fetcher with an error — open the found address in the browser and search the page text for "Prop 65", "Proposition 65", "California", "P65", "WARNING".
+- Some brands keep one page listing all their products with a Prop 65 warning (carlsonlabs.com/pages/prop-65-products). It's the best source: look for it first, in the footer or by searching the site for "Prop 65". The product isn't on the list — no warning.
 - A "California Prop 65" link in the site footer and generic "read labels, warnings…" are not a product warning. Check which block the match is in.
 - If the brand is an iHerb private label (California Gold Nutrition and other iHerb Brands), the brand site = iHerb; say so in the Prop 65 line.
 - No product page on the site (site search and search results found nothing) — the product is not demoted: "not checked on the brand site: no product page", add to manual review with a link to the site.
