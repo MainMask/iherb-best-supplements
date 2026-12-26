@@ -103,7 +103,11 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Level A only on a product with Prop 65 | weights as without level A (25/20/20/20/15) | stage 4 (automated test) |
 | IFOS lists this product with an unexpired lot and a report | level A; the lot date is an expiry date, not `test_year` | evidence levels |
 | IFOS logo, but only the raw material supplier is in the registry (CGN Omega 800, Doctor's Best) | at most C | evidence levels |
-| Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand | brand-checks.md |
+| Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand, plus one failed test in `lab_tests` | brand-checks.md |
+| ConsumerLab card: 13 of 14 approved (Doctor's Best); 40 of 46 (NOW) | a bonus, not a penalty: fewer failures than usual | brand-checks.md (automated test) |
+| 2 failures of 5 selected products (Natural Factors) | penalty about −15, less than for a large sample with the same share | brand-checks.md (automated test) |
+| Products approved only in ConsumerLab's paid certification program (Carlson, 7) | not counted in `lab_tests` | brand-checks.md |
+| Brand database says "not checked" for failed tests of a finalist | search and fill before the output; a record from the database isn't proof | stage 3, brand-checks.md |
 | Oxidation test known only from a forum retelling | not scored, named in the output with its source | independent sources |
 | IFOS report with TOTOX 17.5 at a limit of 19.5 (DaVinci) | level A, Quality −10, named in cons; with 7–9 — no penalty | stage 3–4 (automated test) |
 | Lemon-flavored oil with a high TOTOX | `totox` left out, said in the output | stage 3 |

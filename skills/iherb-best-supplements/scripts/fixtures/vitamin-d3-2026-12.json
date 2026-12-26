@@ -969,8 +969,12 @@
    "manufacturer_disclosed": true,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": false
+   "failed_independent_test": true,
+   "prop65_actions": false,
+   "lab_tests": {
+    "tested": 13,
+    "failed": 2
+   }
   },
   "Nordic Naturals": {
    "checked": "2026-12-26",
@@ -1002,8 +1006,12 @@
    "manufacturer_disclosed": true,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": true
+   "failed_independent_test": true,
+   "prop65_actions": true,
+   "lab_tests": {
+    "tested": 5,
+    "failed": 2
+   }
   },
   "Nature's Bounty": {
    "checked": "2026-12-26",
@@ -1013,8 +1021,12 @@
    "manufacturer_disclosed": true,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": true
+   "failed_independent_test": false,
+   "prop65_actions": true,
+   "lab_tests": {
+    "tested": 1,
+    "failed": 0
+   }
   },
   "Carlson": {
    "checked": "2026-12-26",
@@ -1046,8 +1058,12 @@
    "manufacturer_disclosed": false,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": true
+   "failed_independent_test": false,
+   "prop65_actions": true,
+   "lab_tests": {
+    "tested": 1,
+    "failed": 0
+   }
   },
   "Life Extension": {
    "checked": "2026-12-26",
@@ -1112,8 +1128,12 @@
    "manufacturer_disclosed": true,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": true
+   "failed_independent_test": true,
+   "prop65_actions": true,
+   "lab_tests": {
+    "tested": 46,
+    "failed": 5
+   }
   },
   "California Gold Nutrition": {
    "checked": "2026-12-12",
@@ -1123,8 +1143,12 @@
    "manufacturer_disclosed": false,
    "public_coa": true,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": false
+   "failed_independent_test": true,
+   "prop65_actions": false,
+   "lab_tests": {
+    "tested": 5,
+    "failed": 2
+   }
   },
   "Doctor's Best": {
    "checked": "2026-12-13",
@@ -1134,8 +1158,12 @@
    "manufacturer_disclosed": false,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": false
+   "failed_independent_test": true,
+   "prop65_actions": false,
+   "lab_tests": {
+    "tested": 14,
+    "failed": 1
+   }
   },
   "Sports Research": {
    "checked": "2026-12-12",
@@ -1145,8 +1173,12 @@
    "manufacturer_disclosed": false,
    "public_coa": false,
    "serious_fda": "none",
-   "failed_independent_test": null,
-   "prop65_actions": true
+   "failed_independent_test": true,
+   "prop65_actions": true,
+   "lab_tests": {
+    "tested": 8,
+    "failed": 2
+   }
   },
   "Nutricost": {
    "checked": "2026-12-12",

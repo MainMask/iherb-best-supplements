@@ -84,6 +84,8 @@ data.json:
       "public_coa": false,           # public batch COAs for at least some products
       "serious_fda": "none",         # none / old (> 10 years) / recent (≤ 10 years) / null
       "failed_independent_test": false, # failed ConsumerLab / Labdoor etc. test within 5 years / null
+      "lab_tests": {"tested": 14, "failed": 1},  # optional, stronger than the flag above: how many of the
+                                     # brand's products independent labs picked, and how many failed
       "prop65_actions": false        # within 5 years: Prop 65 on other products, a 60-day notice
                                      # or settlement with the California AG / null
     }
@@ -92,6 +94,9 @@ data.json:
 Penalty fields (serious_fda, failed_independent_test, prop65_actions): none / false only after
 searching; null or a missing field means "unchecked": no penalty, but a warning is printed for
 top-12 brands (check and rescore).
+Lab tests: failure rate (failed + 1) / (tested + 5) against the usual 20 %: 150 points per 1.00 of
+difference, from +15 to -30. A bonus doesn't add to independent_cert (the higher counts; lab_pass is
+replaced). failed_independent_test: true without counts is 1 failure of 1 test (-20).
 Rating floor: products rated below 4.0 with 100+ reviews are excluded automatically (printed).
 Complaint penalty (subtracted from the Reviews score): a theme counts from 3 reviews; serious
 themes 10 + 5 per review over 3 (all serious together ≤ 30), minor themes 2 + 1 per review over 3
@@ -124,6 +129,8 @@ NAMES = {"quality": "Quality", "brand": "Brand", "composition": "Composition", "
 
 CERT_SCORE = {"nsf_usp": 30, "lab_pass": 15, "informed": 15, "none": 0}
 SERIOUS_PENALTY = {"none": 0, "old": 20, "recent": 40}
+LAB_PRIOR_FAIL, LAB_PRIOR_N = 0.20, 5   # labs usually fail about one product in five; weight of this prior
+LAB_SLOPE, LAB_MAX, LAB_MIN = 150, 15, -30
 PENALTY_FIELDS = ("serious_fda", "failed_independent_test", "prop65_actions")
 
 TIE_GAP = 1.5               # "near tie" at place boundaries: a smaller gap is within the method's precision
@@ -250,8 +257,29 @@ def price_date_flag(i, today):
 
 # ---------- brand ----------
 
+def lab_record(b):
+    """(tested, failed) or None. A failure known without a report card is one failure of one test."""
+    t = b.get("lab_tests")
+    if t:
+        tested, failed = t.get("tested"), t.get("failed")
+        if not isinstance(tested, int) or not isinstance(failed, int) or not 0 <= failed <= tested or not tested:
+            sys.exit(f"lab_tests must be {{\"tested\": N, \"failed\": M}} with 0 <= M <= N, N > 0, not {t!r}")
+        return tested, failed
+    return (1, 1) if b.get("failed_independent_test") else None
+
+
+def lab_points(b):
+    """Share of failures, not the fact of one: a brand tested 46 times will have some. The prior keeps
+    a couple of tests from deciding much."""
+    r = lab_record(b)
+    if not r:
+        return 0.0
+    rate = (r[1] + LAB_PRIOR_FAIL * LAB_PRIOR_N) / (r[0] + LAB_PRIOR_N)
+    return clip(LAB_SLOPE * (LAB_PRIOR_FAIL - rate), LAB_MIN, LAB_MAX)
+
+
 def unchecked_penalties(b):
-    return [f for f in PENALTY_FIELDS if b.get(f) is None]
+    return [f for f in PENALTY_FIELDS if b.get(f) is None and not (f == "failed_independent_test" and b.get("lab_tests"))]
 
 
 def brand_score(b, year):
@@ -265,9 +293,11 @@ def brand_score(b, year):
     serious = b.get("serious_fda")
     if serious is not None and serious not in SERIOUS_PENALTY:
         sys.exit(f"serious_fda must be none / old / recent / null, not {serious!r}")
-    plus = history + CERT_SCORE[cert] + (15 if b.get("gmp_third_party") else 0) \
+    lab = lab_points(b)
+    cert_points = 0 if cert == "lab_pass" and lab_record(b) else CERT_SCORE[cert]
+    plus = history + max(cert_points, lab) + (15 if b.get("gmp_third_party") else 0) \
         + (10 if b.get("manufacturer_disclosed") else 0) + (25 if b.get("public_coa") else 0)
-    minus = SERIOUS_PENALTY.get(serious or "none", 0) + (30 if b.get("failed_independent_test") else 0) \
+    minus = SERIOUS_PENALTY.get(serious or "none", 0) + max(0.0, -lab) \
         + (15 if b.get("prop65_actions") else 0)
     verifiable = cert != "none" or b.get("gmp_third_party") or b.get("manufacturer_disclosed") \
         or b.get("public_coa")

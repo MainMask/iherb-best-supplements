@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 — 2026-12-26
+
+The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 Nature Made is 3rd, ahead of California Gold Nutrition, Doctor's Best enters the top 10.
+
+Scoring:
+- Brand: independent tests of a brand's other products count by the share of failures, not by the fact of one. `lab_tests` holds how many products labs picked and how many failed; the result is from -30 to +15 points against the usual failure rate of about 20 %, and small samples count for less. Before, a brand with 1 failure in 14 lost as much as a brand that failed everything, and brands tested more often were punished for it.
+- A single failure without a report card costs 20 points instead of 30.
+
+Rules:
+- ConsumerLab's free brand report cards are a source for `lab_tests`; products approved in its paid certification program don't count.
+- "Not checked" for failed tests of a finalist is searched and filled before the output.
+
+Data:
+- The frozen vitamin D3 run now has the lab records of eight brands. It had missed the Consumer Reports fish oil failures of California Gold Nutrition and Nature Made.
+
 ## 1.6.0 — 2026-12-26
 
 The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 the leader is 21st Century again; California Gold Nutrition is 3rd.

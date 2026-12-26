@@ -351,7 +351,7 @@ class VitaminD3RegressionTest(unittest.TestCase):
     def test_order(self):
         order, no_a = self.order()
         self.assertTrue(no_a)  # an iTested report of one lot is level B and doesn't switch the weights
-        self.assertEqual(order[:4], ["21st Century", "NatureWise", "California Gold Nutrition", "Nature Made"])
+        self.assertEqual(order[:4], ["21st Century", "NatureWise", "Nature Made", "California Gold Nutrition"])
 
     def test_receipt_notice_would_cost_naturewise_a_place(self):
         self.data["brands"]["NatureWise"]["prop65_actions"] = True
@@ -362,6 +362,27 @@ class VitaminD3RegressionTest(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         self.assertIn("Weak brands in the top 10", out)
         self.assertIn("Micro Ingredients (0)", out)
+
+
+class LabTestsTest(unittest.TestCase):
+    def pts(self, tested, failed):
+        return round(score.lab_points({"lab_tests": {"tested": tested, "failed": failed}}), 1)
+
+    def test_share_of_failures_not_the_fact(self):
+        self.assertEqual([self.pts(14, 1), self.pts(46, 5), self.pts(5, 2), self.pts(50, 20)], [14.2, 12.4, -15, -27.3])
+
+    def test_single_failure_without_a_card(self):
+        self.assertAlmostEqual(score.lab_points({"failed_independent_test": True}), -20)
+        self.assertEqual(score.lab_points({"failed_independent_test": None}), 0)
+
+    def test_bonus_does_not_add_to_a_certificate(self):
+        card = {"lab_tests": {"tested": 14, "failed": 1}}
+        self.assertAlmostEqual(score.brand_score(dict(card, independent_cert="nsf_usp"), 2026)[0], 30)
+        self.assertAlmostEqual(score.brand_score(dict(card, independent_cert="lab_pass"), 2026)[0], 14.2, 1)
+
+    def test_wrong_counts_are_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.pts(3, 4)
 
 
 class SalePriceBaseTest(unittest.TestCase):
