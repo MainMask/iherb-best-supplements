@@ -1,9 +1,9 @@
 # Regression cases
 
-Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine, L-theanine and omega-3 and vitamin D3, December 2026).
+Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium, December 2026).
 
 ## How to check
-1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine, omega-3 and vitamin D3 runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
+1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
 2. Walk through the cases below against the current skill text: for each, find the rule that gives the expected result. No rule, or a rule giving something else, is a regression.
 
 ## Language
@@ -63,7 +63,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Category presets
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| Category without a preset row (magnesium, zinc) | the skill builds its own row and states it; doesn't use another category's row | parameters |
+| Category without a preset row (zinc, magnesium alone) | the skill builds its own row and states it; doesn't use another category's row | parameters |
 | Enteric coating: fish oil vs caffeine | normal for fish oil, breaks `clean_excipients` for caffeine | presets, excipients |
 | D3 softgel with 200 mg flaxseed oil in Supplement Facts (Natural Factors) | carrier oil, not a second active | presets |
 | Lemon-flavored fish oil; fruit punch creatine | the first is a candidate, the second goes to flavored | rule 3 (automated test) |
@@ -76,6 +76,10 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Your pick is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
 | First and second place 1.3 points apart (Theralogix, Viva Naturals) | near tie: both named | stage 4 (automated test) |
 
+| "Is there anything better?" answered with a product outside the top (Nature Made Ca-Mg-Zn, "Discontinued" on the brand site) | checked by rule 6 before it's named | rule 6 |
+| Label serving has 500 mg magnesium at a limit of 350 | in cons, with a safe number of tablets; not scored | rule 5 (automated test) |
+| Near variant with zinc in the note | "Also contains zinc" in full words, without "⚠" | stage 5 |
+
 ## Prop 65
 | Situation | Expected result | Rule |
 | --- | --- | --- |
@@ -85,6 +89,9 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Brand has Prop 65 notices for other products | only the Brand penalty (−15), product not demoted | rule 1, brand-checks.md |
 | Brand's only notice is about a paper receipt (NatureWise, BPS) | `prop65_actions: false`, named in the output | brand-checks.md (automated test — D3 order) |
 | "Guaranteed to be within Proposition 65 limits" (Dr. Tobias) | not a warning, product not demoted | iherb-access.md (automated test) |
+| No warning on iHerb and the brand site, Amazon and VitaminLife name lead (NOW Calcium & Magnesium) | place kept; named in cons and the Prop 65 line; never recommended; amount unknown | rule 1 (automated test — flag) |
+| Amazon warning on the variant with zinc and D3 | another product, doesn't count | iherb-access.md |
+| "Prop 65 - Reproductive harm" on an iHerb page | a warning | iherb-access.md (automated test) |
 | California AG search without quotes | not allowed: search in quotes and by legal entities (Thorne was found only that way) | brand-checks.md |
 
 ## Evidence and brand
@@ -92,15 +99,17 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | NSF record for a 450 g tub, iHerb sells 500 g (Sports Research) | certificate doesn't carry over → level C | evidence levels |
 | iTested badge "Coming Soon" (AlphaWave) | level D, no report | evidence levels |
-| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level B with `test_year`, "iHerb's own program, one lot" in pros; weights as without level A | evidence levels (automated test — D3 order) |
+| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level B with `test_year`, "iHerb's own program, one lot" in pros; on its own doesn't keep the base weights | evidence levels (automated test — D3 order) |
 | iTested report without the lot, the lab name or heavy metals | level C | evidence levels |
 | COA lookup by lot number on the brand site (Nordic Naturals, NutraBio), no report opened | level D; `public_coa: true` for the brand | evidence levels |
 | Class II recall: one lot of another strength mislabeled (21st Century D3, 2021) | no penalty, named in cons | brand-checks.md |
 | Brand with 0 points in the top 10 on price (Micro Ingredients) | stays, flagged in cons, never recommended | stage 4 (automated test) |
 | iTested badge on the page, `itested` empty | level D | iherb-access.md (automated test) |
+| NSF search for "calcium magnesium" doesn't show Thorne | "Calcium-Magnesium" too | stage 3, brand-checks.md |
 | NSF search for "vitamin d3" doesn't show 21st Century | search by other spellings and by brand before the shortlist | stage 3, brand-checks.md |
 | ConsumerLab reports a failure but the product is paywalled | `failed_independent_test: null`, manual review | brand-checks.md |
-| Level A only on a product with Prop 65 | weights as without level A (25/20/20/20/15) | stage 4 (automated test) |
+| One product with a current NSF or USP certificate, the rest level D (Thorne calcium + magnesium) | base weights 40/15/15/15/15: Thorne ahead of the cheapest untested NOW | stage 4 (automated test) |
+| Level A only on a product with Prop 65, no certificates | weights 25/20/20/20/15 | stage 4 (automated test) |
 | IFOS lists this product with an unexpired lot and a report | level A; the lot date is an expiry date, not `test_year` | evidence levels |
 | IFOS logo, but only the raw material supplier is in the registry (CGN Omega 800, Doctor's Best) | at most C | evidence levels |
 | Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand, plus one failed test in `lab_tests` | brand-checks.md |
@@ -128,6 +137,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | "Taste is good", "tasteless", "dissolves well" | not a complaint | reviews.js (automated test) |
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
 | Certified creatine with 13–21 reviews (MegaFood, BUBS) vs one with a longer history | loses up to 4.5 points, fading to zero at 50 reviews; not banned from first place, flagged as new | stage 4 (automated test) |
+| No reviews at all (Vitamatic) | `rating: null`; doesn't shift the category mean | stage 4 (automated test) |
 | One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |
 
 ## Rating floor and complaints

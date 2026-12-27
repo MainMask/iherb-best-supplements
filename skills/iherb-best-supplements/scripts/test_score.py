@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score  # noqa: E402
 
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "score.py")
 
 
@@ -26,16 +27,63 @@ def item(name, brand, level, price, units, reviews=1000, rating=4.8, prop65=Fals
 class WeightsTest(unittest.TestCase):
     def test_a_only_in_prop65_does_not_keep_base_weights(self):
         items = score.prepare([item("A", "A", "A", 30, 300, prop65=True, test_year=2026),
-                               item("B", "B", "B", 40, 450)])
-        w, no_a = score.weights_for(items, 2026)
-        self.assertTrue(no_a)
-        self.assertEqual(w, score.NO_A_WEIGHTS)
+                               item("B", "B", "C", 40, 450)])
+        w, no_proof = score.weights_for(items, 2026)
+        self.assertTrue(no_proof)
+        self.assertEqual(w, score.NO_PROOF_WEIGHTS)
 
     def test_a_without_prop65_keeps_base_weights(self):
         items = score.prepare([item("A", "A", "A", 30, 300, test_year=2026), item("B", "B", "B", 40, 450)])
-        w, no_a = score.weights_for(items, 2026)
-        self.assertFalse(no_a)
+        w, no_proof = score.weights_for(items, 2026)
+        self.assertFalse(no_proof)
         self.assertEqual(w, score.BASE_WEIGHTS)
+
+
+    def test_current_certificate_keeps_base_weights_one_lot_report_does_not(self):
+        for extra, expected in (({}, score.BASE_WEIGHTS), ({"test_year": 2025}, score.NO_PROOF_WEIGHTS)):
+            items = score.prepare([item("B", "B", "B", 40, 450, **extra), item("D", "D", "D", 10, 450)])
+            self.assertEqual(score.weights_for(items, 2026)[0], expected)
+
+
+class NoReviewsTest(unittest.TestCase):
+    def test_no_rating_scores_and_does_not_shift_the_mean(self):
+        base = [item("A", "A", "C", 40, 450, rating=4.6), item("B", "B", "C", 40, 450, rating=4.8)]
+        r1 = score.criteria(score.prepare([dict(i) for i in base]), {}, 2026)
+        r2 = score.criteria(score.prepare([dict(i) for i in base] + [item("N", "N", "C", 40, 450, reviews=0, rating=None)]), {}, 2026)
+        self.assertEqual([r["reviews"] for r in r1], [r["reviews"] for r in r2[:2]])
+        self.assertAlmostEqual(r2[2]["reviews"], 40)  # category mean 4.7 minus 30
+
+
+class WarningsTest(unittest.TestCase):
+    def test_retailer_warnings(self):
+        f = lambda s: score.retailer_flag(item("X", "X", "D", 1, 1, prop65_retailers=s))
+        self.assertIsNone(f([]))
+        self.assertIn("only in cons", f(["Amazon"]))
+        self.assertIn("DON'T RECOMMEND", f(["Amazon", "VitaminLife"]))
+
+    def test_upper_limit(self):
+        it = lambda mg: item("X", "X", "D", 1, 1, label_daily={"magnesium": mg})
+        self.assertEqual(score.over_limit(it(350), {"magnesium": 350}), [])
+        self.assertEqual(len(score.over_limit(it(500), {"magnesium": 350})), 1)
+        with self.assertRaises(SystemExit):
+            score.over_limit(it(500), {})
+
+
+class CalciumMagnesiumRegressionTest(unittest.TestCase):
+    """Frozen calcium + magnesium run of 2026-12-26: one certified product, the rest are level D."""
+    PATH = os.path.join(FIXTURES, "calcium-magnesium-2026-12.json")
+
+    def test_certified_product_leads_and_the_cheapest_is_flagged(self):
+        with open(self.PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        items = score.prepare(data["items"])
+        w, _ = score.weights_for(items, 2026)
+        order = [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
+        self.assertEqual(order[:4], ["Thorne", "NOW Foods", "Solgar", "Swanson"])
+        self.assertEqual(order[-1], "Carlson")  # Prop 65
+        out = subprocess.run([sys.executable, SCRIPT, self.PATH], capture_output=True, text=True, check=True).stdout
+        self.assertIn("Herbsdaily — DON'T RECOMMEND", out)
+        self.assertIn("magnesium 500 at a limit of 350", out)
 
 
 class NewProductTest(unittest.TestCase):
@@ -75,7 +123,7 @@ class CliTest(unittest.TestCase):
                                  check=True).stdout
         finally:
             os.unlink(f.name)
-        self.assertIn("no level A", out)
+        self.assertNotIn("no level A", out)  # New and Old have a current certificate
         self.assertIn("New products in the top 3", out)
         self.assertIn("New (reviews: 21", out)
 
@@ -280,7 +328,6 @@ def brand_to_row(name, b):
     return row
 
 
-FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
 
 class CreatineRegressionTest(unittest.TestCase):
@@ -294,12 +341,12 @@ class CreatineRegressionTest(unittest.TestCase):
 
     def ranked(self, brands):
         items = score.prepare(json.loads(json.dumps(self.data["items"])))
-        w, no_a = score.weights_for(items, 2026)
-        return [p["best"]["brand"] for p in score.rank(score.criteria(items, brands, 2026), w)], no_a
+        w, no_proof = score.weights_for(items, 2026)
+        return [p["best"]["brand"] for p in score.rank(score.criteria(items, brands, 2026), w)], no_proof
 
-    def test_top5_and_no_a_weights(self):
-        order, no_a = self.ranked(self.data["brands"])
-        self.assertTrue(no_a)
+    def test_top5(self):
+        order, no_proof = self.ranked(self.data["brands"])
+        self.assertFalse(no_proof)  # NSF certificates
         self.assertEqual(order[:5], ["BPN", "BUBS Naturals", "Thorne", "MegaFood", "Designs For Health"])
 
     def test_notion_round_trip_gives_same_order(self):
@@ -316,9 +363,9 @@ class Omega3RegressionTest(unittest.TestCase):
         with open(os.path.join(FIXTURES, "omega3-2026-12.json"), encoding="utf-8") as f:
             data = json.load(f)
         items = score.prepare(data["items"])
-        w, no_a = score.weights_for(items, 2026)
+        w, no_proof = score.weights_for(items, 2026)
         order = [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
-        self.assertFalse(no_a)
+        self.assertFalse(no_proof)
         self.assertEqual(order[:5], ["Theralogix", "Viva Naturals", "Sports Research", "InnovixLabs", "Carlson"])
         self.assertEqual(order[-2:], ["BPN", "Legion"])  # Prop 65 on iHerb — at the end
 
@@ -345,12 +392,12 @@ class VitaminD3RegressionTest(unittest.TestCase):
 
     def order(self):
         items = score.prepare(self.data["items"])
-        w, no_a = score.weights_for(items, 2026)
-        return [p["best"]["brand"] for p in score.rank(score.criteria(items, self.data["brands"], 2026), w)], no_a
+        w, no_proof = score.weights_for(items, 2026)
+        return [p["best"]["brand"] for p in score.rank(score.criteria(items, self.data["brands"], 2026), w)], no_proof
 
     def test_order(self):
-        order, no_a = self.order()
-        self.assertTrue(no_a)  # an iTested report of one lot is level B and doesn't switch the weights
+        order, no_proof = self.order()
+        self.assertFalse(no_proof)  # USP and NSF certificates
         self.assertEqual(order[:4], ["21st Century", "NatureWise", "Nature Made", "California Gold Nutrition"])
 
     def test_receipt_notice_would_cost_naturewise_a_place(self):
@@ -494,7 +541,7 @@ class FewReviewsTest(unittest.TestCase):
 
     def test_costs_at_most_four_and_a_half_points(self):
         self.assertAlmostEqual(score.FEW_REVIEWS_MAX * score.BASE_WEIGHTS["reviews"] / 100, 4.5)
-        self.assertAlmostEqual(score.FEW_REVIEWS_MAX * score.NO_A_WEIGHTS["reviews"] / 100, 4.5)
+        self.assertAlmostEqual(score.FEW_REVIEWS_MAX * score.NO_PROOF_WEIGHTS["reviews"] / 100, 4.5)
 
 
 class RatingFloorTest(unittest.TestCase):

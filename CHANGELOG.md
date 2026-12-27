@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.8.0 — 2026-12-27
+
+After a test run on calcium + magnesium. The frozen L-theanine and omega-3 tops don't change. Creatine keeps its first six places, vitamin D3 its first five; below them a few places move. In calcium + magnesium Thorne, the only certified product, is 1st instead of NOW.
+
+Scoring:
+- A current NSF or USP certificate on a product keeps the base weights (40/15/15/15/15), like level A. Before, the cheapest untested product could overtake the only certified one. A one-lot report ordered by the seller still doesn't.
+- A product without reviews (`rating: null`) no longer shifts the category mean.
+
+Rules:
+- Prop 65 is also checked in other shops for the top 10. A product that two or more shops warn about keeps its place but is never recommended.
+- Every product named as an option, also outside the top, is checked for discontinuation, stock, composition and Prop 65.
+- Label servings above the adult upper limit are named in cons with a safe number of units.
+- After the top: near variants with an extra active, and the price of buying a combination separately.
+- Labels in the note are written in full words; "⚠" is only for risks.
+- NSF is searched by hyphenated and short spellings too; hidden ConsumerLab results and the missing test dates are named.
+- New preset: calcium + magnesium.
+
+Scripts:
+- `score.py`: `prop65_retailers`, `limits` and `label_daily`, with flags in the output.
+- `products.js`: short warnings ("Prop 65 - Reproductive harm", "Cancer - www.P65Warnings.ca.gov") are recognized.
+- New frozen run and tests: calcium + magnesium.
+
 ## 1.7.0 — 2026-12-26
 
 The frozen creatine, L-theanine and omega-3 tops don't change. In vitamin D3 Nature Made is 3rd, ahead of California Gold Nutrition, Doctor's Best enters the top 10.

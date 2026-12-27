@@ -67,6 +67,15 @@ Finalists only (places 1–12 after the first full scoring).
 ## Prop 65 wording
 A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. Tobias) says the opposite. `products.js` marks such pages `P65?` — read the sentence. A warning says the product "can expose you to chemicals … known to the State of California".
 
+Short forms are warnings too: "Prop 65 - Reproductive harm", "WARNING: Cancer - www.P65Warnings.ca.gov".
+
+## Prop 65 in other shops
+For the first 10 (rule 1). Search the web for `{brand} {product} {size} Prop 65 warning` and open Amazon plus 2–3 of: Swanson, VitaminLife, Vitacost, Herbsdaily, Gearisle, Walmart. Rules:
+- The same product: same brand, strength and actives. Another package size of it counts (name it); a variant with an extra active doesn't (NOW Magnesium & Calcium with zinc and D3 is another product).
+- Read the warning itself and write down the substance if it's named. A general notice about Prop 65 for the whole shop doesn't count.
+- Shops that copy one supplier feed aren't independent confirmations; say how many shops warn and which name the substance, not "confirmed by five sources".
+- Checked and nothing found — `[]`; not checked — leave the field out.
+
 ## Brand site
 - Don't guess the product page address: find it by search (WebSearch restricted to the brand domain, then the site's own search `/search?q=…`).
 - Brand sites often answer the fetcher with an error — open the found address in the browser and search the page text for "Prop 65", "Proposition 65", "California", "P65", "WARNING".

@@ -16,6 +16,8 @@ data.json:
   "date": "2026-12-12",              # run date (for brand check age)
   "currency": "USD",                 # optional: one currency for the whole file. Another iHerb region —
                                      # its currency (RUB, AMD …); never mix or convert
+  "limits": {"magnesium": 350},      # optional: adult upper limits per day for nutrients in label_daily
+                                     # (same units; the source goes to the output)
   "items": [                         # products that passed the filter (stage 2)
     {
       "name": "Doctor's Best Suntheanine 150 mg, 90 caps",
@@ -54,7 +56,12 @@ data.json:
                                      # one row: no Prop 65, then the largest package, then the best score
       "prop65": false,               # Prop 65 on the product itself (iHerb or brand site): the
                                      # product goes after all products without Prop 65 (old name prop65_shown)
-      "rating": 4.6,
+      "prop65_retailers": ["Amazon", "VitaminLife"],  # finalists: other shops that show a Prop 65 warning for
+                                     # this exact product. [] — checked, none; missing — not checked.
+                                     # Doesn't change the score; from 2 shops on it's never recommended
+      "label_daily": {"magnesium": 500},  # optional: nutrients with an upper limit, per day at the full label
+                                     # serving; compared with the top-level "limits"
+      "rating": 4.6,                 # null if there are no reviews
       "reviews": 4979,
       "low_reviews_total": 156,      # finalists only: number of 1–3★ reviews ("Customer reviews (N)"
                                      # on the filtered reviews page; reviews.js prints it as "low total")
@@ -106,6 +113,8 @@ Dose fit (Composition): exact +30 — the dose is one or two whole units (or pow
 units; many 0 — four or more; split +10; over 0 — can't be made from whole units. In by_amount
 mode the number of units is dose / unit_amount: up to 2 exact, up to 3 few, more — many.
 Few reviews (under 50): the Reviews score loses 30 × (1 − reviews / 50) — at most 4.5 points of the total.
+Weights: 40/15/15/15/15 if some product without Prop 65 has level A or a current certificate (level B
+without test_year); otherwise 25/20/20/20/15. A one-lot report (level B with test_year) isn't enough.
 The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
 Output is in English for the agent; the agent reports in the user's language.
 """
@@ -123,7 +132,7 @@ UNITS_EASY = 2              # up to 2 units per dose — full score for convenie
 UNITS_FEW = 3               # up to 3 — "few"; more — "many"
 
 BASE_WEIGHTS = {"quality": 40, "brand": 15, "composition": 15, "price": 15, "reviews": 15}
-NO_A_WEIGHTS = {"quality": 25, "brand": 20, "composition": 20, "price": 20, "reviews": 15}
+NO_PROOF_WEIGHTS = {"quality": 25, "brand": 20, "composition": 20, "price": 20, "reviews": 15}
 NAMES = {"quality": "Quality", "brand": "Brand", "composition": "Composition", "price": "Price",
          "reviews": "Reviews"}
 
@@ -152,6 +161,7 @@ THEME_MIN = 3               # a theme counts from this many reviews
 SERIOUS_BASE, SERIOUS_STEP, SERIOUS_CAP = 10, 5, 30
 MINOR_BASE, MINOR_STEP, MINOR_CAP = 2, 1, 5
 SERIOUS_MANUAL = 5          # serious theme with this many reviews — manual review
+RETAILER_WARNINGS = 2       # Prop 65 warnings in this many other shops — never recommended
 WEAK_BRAND = 10             # Brand score up to this in the top 10 — flagged, never recommended
 LOW_SHARE_FLAG = 1.5        # 1–3★ share this many times above the category median — flag
 LOW_SHARE_MIN = 0.10        # ...and at least this share
@@ -331,7 +341,7 @@ def rating_floor(items):
     """Splits products into (kept, excluded): rated below 4.0 with 100+ reviews are excluded."""
     keep, out = [], []
     for i in items:
-        bad = i["rating"] < RATING_FLOOR - EPS and i["reviews"] >= RATING_FLOOR_MIN_REVIEWS
+        bad = i["rating"] is not None and i["rating"] < RATING_FLOOR - EPS and i["reviews"] >= RATING_FLOOR_MIN_REVIEWS
         (out if bad else keep).append(i)
     return keep, out
 
@@ -371,10 +381,33 @@ def brand_representatives(items):
     """One version per brand — the one with most reviews (for the C and m baselines)."""
     best = {}
     for i in items:
+        if not i["reviews"] or i["rating"] is None:
+            continue                # no reviews — no rating to average
         b = brand_of(i)
         if b not in best or i["reviews"] > best[b]["reviews"]:
             best[b] = i
     return list(best.values())
+
+
+def retailer_flag(i):
+    """Prop 65 warnings for this product in other shops, or None. iHerb and the brand site can be silent
+    while several shops warn (NOW Calcium & Magnesium, December 2026)."""
+    shops = i.get("prop65_retailers")
+    if not shops:
+        return None
+    if not isinstance(shops, list):
+        sys.exit(f"{i['name']}: prop65_retailers must be a list of shops, not {shops!r}")
+    n = len(set(shops))
+    return f"{', '.join(shops)}" + (" — DON'T RECOMMEND" if n >= RETAILER_WARNINGS else " — one shop: only in cons")
+
+
+def over_limit(i, limits):
+    """Nutrients above the adult upper limit at the full label serving."""
+    daily = i.get("label_daily") or {}
+    unknown = set(daily) - set(limits)
+    if unknown:
+        sys.exit(f"{i['name']}: no upper limit for {', '.join(sorted(unknown))} in \"limits\"")
+    return [f"{k} {v:g} at a limit of {limits[k]:g}" for k, v in daily.items() if v > limits[k] + EPS]
 
 
 def has_prop65(i):
@@ -407,8 +440,8 @@ def criteria(items, brands, year, price_key="_ppd"):
     # Regular prices: a sale on one product must not lower everyone else's Price score.
     pmin = min(i.get("_ppd_regular", i["_ppd"]) for i in base)
     reps = brand_representatives(base)
-    c_mean = statistics.mean(i["rating"] for i in reps)
-    m = statistics.median(i["reviews"] for i in reps)
+    c_mean = statistics.mean(i["rating"] for i in reps) if reps else RATING_FLOOR
+    m = statistics.median(i["reviews"] for i in reps) if reps else 0
     out = []
     for i in items:
         b = brand_of(i)
@@ -423,7 +456,9 @@ def criteria(items, brands, year, price_key="_ppd"):
         ppd = i.get(price_key, i["_ppd"])
         price = 100 * pmin / ppd
         v = i["reviews"]
-        r_star = (v * i["rating"] + m * c_mean) / (v + m) if (v + m) else c_mean
+        if v and i["rating"] is None:
+            sys.exit(f"{i['name']}: {v} reviews but no rating")
+        r_star = (v * i["rating"] + m * c_mean) / (v + m) if v else c_mean
         rev = clip((r_star - 4.0) * 100 - complaint_penalty(i)[0] - few_reviews_penalty(i))
         out.append({"name": i["name"], "brand": b, "quality": quality, "brand_score": bscore,
                     "composition": clip(comp), "price": clip(price), "reviews": rev, "r_star": r_star,
@@ -479,8 +514,14 @@ def weights_for(items, year):
     # Like the price and review baselines, the weights decision uses products without Prop 65:
     # otherwise a lone A product at the end of the top would change the weights for everyone.
     base = [i for i in items if not has_prop65(i)] or items
-    no_a = not any(effective_level(i, year)[0] == "A" for i in base)
-    return (NO_A_WEIGHTS if no_a else BASE_WEIGHTS), no_a
+    # A current certificate (B without test_year) is ongoing control, so it counts like level A here:
+    # with low quality weight the cheapest untested product beat the only certified one (calcium +
+    # magnesium, December 2026). A one-lot report ordered by the seller isn't enough.
+    def proven(i):
+        lv = effective_level(i, year)[0]
+        return lv == "A" or (lv == "B" and not i.get("test_year"))
+    no_proof = not any(proven(i) for i in base)
+    return (NO_PROOF_WEIGHTS if no_proof else BASE_WEIGHTS), no_proof
 
 
 def near_ties(ranked, w):
@@ -662,14 +703,14 @@ def main():
             print(f"WARNING: no brand data for {', '.join(missing)} — their Brand = 0.\n")
 
     rows = criteria(items, brands, year)
-    w, no_a = weights_for(items, year)
+    w, no_proof = weights_for(items, year)
 
     if opts["compare"]:
         compare(rows, w, *opts["compare"])
         return
 
     ranked = rank(rows, w)
-    print("Weights:", w, "(no level A — weights redistributed)" if no_a else "")
+    print("Weights:", w, "(no level A or current certificate — weights redistributed)" if no_proof else "")
     print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | {CUR.strip()}/dose")
 
     def line(prefix, r):
@@ -695,6 +736,22 @@ def main():
     if oxidized:
         print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}, Quality −{TOTOX_PENALTY}) — say so in cons: "
               + ", ".join(f"{i['name']} ({i['totox']:g})" for i in oxidized))
+
+    warned = [(n, i["name"], retailer_flag(i)) for n, i in enumerate(top12, 1) if retailer_flag(i)]
+    if warned:
+        print("\nProp 65 warnings in other shops — say so in the Prop 65 line and in cons:")
+        for n, name, f in warned:
+            print(f"  #{n} {name}: {f}")
+    not_searched = [i["name"] for i in top12[:10] if "prop65_retailers" not in i]
+    if not_searched:
+        print("\nOther shops not checked for Prop 65 (top 10): " + "; ".join(not_searched))
+    limits = data.get("limits", {}) if isinstance(data, dict) else {}
+    over = [(i["name"], over_limit(i, limits)) for i in top12]
+    if any(o for _, o in over):
+        print("\nLabel serving above the upper limit — say so in cons and give a safe number of units:")
+        for name, o in over:
+            if o:
+                print(f"  {name}: {', '.join(o)}")
 
     base_top3 = [p["best"]["brand"] for p in ranked[:3]]
     print("\nRobustness (weight ±10, taken from price):")

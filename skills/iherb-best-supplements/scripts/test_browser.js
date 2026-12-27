@@ -48,6 +48,8 @@ test('products: Prop 65 warning vs a bare mention', () => {
   const p = (t) => { const r = ihProducts.prop65(t); return r.p65 ? 'P65' : r.mention ? 'P65?' : ''; };
   assert.equal(p('Consuming this product can expose you to chemicals including Arsenic, which is known to the State of California to cause cancer'), 'P65');
   assert.equal(p('Notice to California Consumers: Consuming this product can expose you to chemicals including lead'), 'P65');
+  assert.equal(p('Warnings Prop 65 - Reproductive harm. Keep out of reach'), 'P65');
+  assert.equal(p('WARNING: Cancer and Reproductive Harm - www.P65Warnings.ca.gov/food'), 'P65');
   assert.equal(p('This product is PCB tested and guaranteed to be within Proposition 65 limits.'), 'P65?');
   assert.equal(p('Keep out of reach of children.'), '');
 });
