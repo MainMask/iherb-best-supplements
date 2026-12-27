@@ -27,7 +27,7 @@ data.json:
                                      # Labdoor, COA); omit for current NSF / USP certificates
       "extra_confirmations": 0,      # extra independent confirmations for the product (+5 each)
       "totox": 5.2,                  # oils only, optional: total oxidation from the latest lot report of this
-                                     # product. Above 15 the Quality score loses 10; omit if there is no
+                                     # product. Not scored: above 15 it is flagged for cons; omit if there is no
                                      # report or a flavor makes a high value unreliable (presets.md)
       "reference_raw": true,         # reference raw material (Creapure®, Suntheanine® …)
       "clean_excipients": true,      # no unnecessary excipients
@@ -63,16 +63,16 @@ data.json:
                                      # serving; compared with the top-level "limits"
       "rating": 4.6,                 # null if there are no reviews
       "reviews": 4979,
-      "low_reviews_total": 156,      # finalists only: number of 1–3★ reviews ("Customer reviews (N)"
+      "low_reviews_total": 156,      # first 5 and picks only: number of 1–3★ reviews ("Customer reviews (N)"
                                      # on the filtered reviews page; reviews.js prints it as "low total")
       "low_reviews_read": 20,        # how many of them were read
-      "complaint_themes": {"taste": 3},  # finalists only: themes CONFIRMED by reading, count of reviews.
+      "complaint_themes": {"taste": 3},  # first 5 and picks only: themes CONFIRMED by reading, count of reviews.
                                      # Serious: fake, foreign, spoiled, seal, underfill.
                                      # Minor: side (beyond normal for the substance), taste, noeffect, other.
                                      # Leave out the substance's normal properties (references/presets.md).
                                      # Read the reviews and found nothing — {} (a missing field means
                                      # "not read yet").
-                                     # Old format: "complaints_penalty": 0–5 instead of themes.
+                                     # Not scored: they go to cons.
       "first_available": "2026-04"   # "First available" from the iHerb page (YYYY-MM); used for
                                      # the "new product" flag, doesn't affect scores
                                      # (few reviews do: see below)
@@ -119,8 +119,7 @@ DOSE_FIT_SCORE = {"exact": 30, "few": 10, "split": 10, "over": 0, "many": 0}
 UNITS_EASY = 2              # up to 2 units per dose — full score for convenience
 UNITS_FEW = 3               # up to 3 — "few"; more — "many"
 
-BASE_WEIGHTS = {"quality": 40, "brand": 15, "composition": 15, "price": 15, "reviews": 15}
-NO_PROOF_WEIGHTS = {"quality": 25, "brand": 20, "composition": 20, "price": 20, "reviews": 15}
+WEIGHTS = {"quality": 40, "brand": 15, "composition": 15, "price": 15, "reviews": 15}
 NAMES = {"quality": "Quality", "brand": "Brand", "composition": "Composition", "price": "Price",
          "reviews": "Reviews"}
 
@@ -130,11 +129,10 @@ LAB_PRIOR_FAIL, LAB_PRIOR_N = 0.20, 5   # labs usually fail about one product in
 LAB_SLOPE, LAB_MAX, LAB_MIN = 150, 15, -30
 PENALTY_FIELDS = ("serious_fda", "failed_independent_test", "prop65_actions")
 
-TIE_GAP = 1.5               # "near tie" at place boundaries: a smaller gap is within the method's precision
-TOTOX_HIGH = 15             # oils: total oxidation above this (IFOS limit 19.5) lowers Quality...
-TOTOX_PENALTY = 10          # ...by this much; one lot's number, so there are no finer steps
+GROUP_GAP = 3               # places within this many points of the first one in the group are equal: one wrong
+                            # brand field (15–20 points × 15 % weight) moves a product this far
+TOTOX_HIGH = 15             # oils: total oxidation above this (IFOS limit 19.5) is named in cons, not scored
 PRICE_STALE_DAYS = 14       # price from an older page copy — flagged
-TIE_BOUNDARIES = (1, 3, 10)
 TEST_STALE = 3              # test older than 3 years — flagged stale
 TEST_EXPIRED = 5            # older than 5 years — level D
 BRAND_CHECK_DAYS = 180      # brand check older than 6 months — recheck
@@ -146,9 +144,7 @@ RATING_FLOOR = 4.0          # below this with many reviews — mass dissatisfact
 RATING_FLOOR_MIN_REVIEWS = 100
 SERIOUS_THEMES = ("fake", "foreign", "spoiled", "seal", "underfill")
 MINOR_THEMES = ("side", "taste", "noeffect", "other")
-THEME_MIN = 3               # a theme counts from this many reviews
-SERIOUS_BASE, SERIOUS_STEP, SERIOUS_CAP = 10, 5, 30
-MINOR_BASE, MINOR_STEP, MINOR_CAP = 2, 1, 5
+REVIEWS_TOP = 5             # reviews are read for this many places and for every recommended product
 SERIOUS_MANUAL = 5          # serious theme with this many reviews — manual review
 RETAILER_WARNINGS = 2       # Prop 65 warnings in this many other shops — never recommended
 WEAK_BRAND = 10             # Brand score up to this in the top 10 — flagged, never recommended
@@ -236,10 +232,9 @@ def effective_level(i, year):
     return lv, None
 
 
-def oxidation_penalty(i):
+def high_oxidation(i):
     """A certificate says only "within the limit": an oil close to it isn't as good as a fresh one."""
-    t = i.get("totox")
-    return TOTOX_PENALTY if t is not None and t > TOTOX_HIGH else 0
+    return i.get("totox") is not None and i["totox"] > TOTOX_HIGH
 
 
 def price_date_flag(i, today):
@@ -335,22 +330,16 @@ def rating_floor(items):
     return keep, out
 
 
-def complaint_penalty(i):
-    """(penalty for the Reviews score, flags). Uses complaint_themes or the old complaints_penalty."""
-    themes = i.get("complaint_themes")
-    if themes is None:
-        return float(i.get("complaints_penalty", 0)), []
+def complaint_flags(i):
+    """Confirmed themes aren't scored (the rating already counts unhappy buyers): they go to cons.
+    Many reports of a serious one stop the run for the user's decision."""
+    themes = i.get("complaint_themes") or {}
     unknown = set(themes) - set(SERIOUS_THEMES) - set(MINOR_THEMES)
     if unknown:
         sys.exit(f"{i['name']}: unknown complaint themes {sorted(unknown)}; "
                  f"allowed: {', '.join(SERIOUS_THEMES + MINOR_THEMES)}")
-    serious = sum(SERIOUS_BASE + SERIOUS_STEP * (c - THEME_MIN)
-                  for t, c in themes.items() if t in SERIOUS_THEMES and c >= THEME_MIN)
-    minor = sum(MINOR_BASE + MINOR_STEP * (c - THEME_MIN)
-                for t, c in themes.items() if t in MINOR_THEMES and c >= THEME_MIN)
-    flags = [f"{t} ×{c} — MANUAL REVIEW: ask the user whether to keep it in the top"
-             for t, c in themes.items() if t in SERIOUS_THEMES and c >= SERIOUS_MANUAL]
-    return min(serious, SERIOUS_CAP) + min(minor, MINOR_CAP), flags
+    return [f"{t} ×{c} — MANUAL REVIEW: ask the user whether to keep it in the top"
+            for t, c in themes.items() if t in SERIOUS_THEMES and c >= SERIOUS_MANUAL]
 
 
 def few_reviews_penalty(i):
@@ -380,7 +369,7 @@ def brand_representatives(items):
 
 def retailer_flag(i):
     """Prop 65 warnings for this product in other shops, or None. iHerb and the brand site can be silent
-    while several shops warn (NOW Calcium & Magnesium, December 2026)."""
+    while several shops warn."""
     shops = i.get("prop65_retailers")
     if not shops:
         return None
@@ -442,7 +431,7 @@ def criteria(items, brands, year, price_key="_ppd"):
             bdata["prop65_actions"] = True
         bscore, _, _ = brand_score(bdata, year)
         lv, _ = effective_level(i, year)
-        quality = clip(LEVEL_SCORE[lv] + 5 * i.get("extra_confirmations", 0) - oxidation_penalty(i))
+        quality = clip(LEVEL_SCORE[lv] + 5 * i.get("extra_confirmations", 0))
         comp = (40 if i.get("reference_raw") else 0) + (30 if i.get("clean_excipients") else 0) \
             + DOSE_FIT_SCORE[i["_fit"]]
         ppd = i.get(price_key, i["_ppd"])
@@ -451,7 +440,7 @@ def criteria(items, brands, year, price_key="_ppd"):
         if v and i["rating"] is None:
             sys.exit(f"{i['name']}: {v} reviews but no rating")
         r_star = (v * i["rating"] + m * c_mean) / (v + m) if v else c_mean
-        rev = clip((r_star - 4.0) * 100 - complaint_penalty(i)[0] - few_reviews_penalty(i))
+        rev = clip((r_star - 4.0) * 100 - few_reviews_penalty(i))
         out.append({"name": i["name"], "brand": b, "quality": quality, "brand_score": bscore,
                     "composition": clip(comp), "price": clip(price), "reviews": rev, "r_star": r_star,
                     "prop65": has_prop65(i), "ppd": ppd, "fit": i["_fit"], "note": i["_note"],
@@ -493,7 +482,7 @@ def dedupe(items, brands, year):
             groups.setdefault((brand_of(i), i["product"]), []).append(i)
     if not any(len(g) > 1 for g in groups.values()):
         return items, []
-    w, _ = weights_for(items, year)
+    w = WEIGHTS
     tot = {id(i): total(r, w) for i, r in zip(items, criteria(items, brands, year))}
     drop = {}
     for g in groups.values():
@@ -502,27 +491,16 @@ def dedupe(items, brands, year):
     return [i for i in items if id(i) not in drop], list(drop.values())
 
 
-def weights_for(items, year):
-    # Like the price and review baselines, the weights decision uses products without Prop 65:
-    # otherwise a lone A product at the end of the top would change the weights for everyone.
-    base = [i for i in items if not has_prop65(i)] or items
-    # A current certificate (B without test_year) is ongoing control, so it counts like level A here:
-    # with low quality weight the cheapest untested product beat the only certified one (calcium +
-    # magnesium, December 2026). A one-lot report ordered by the seller isn't enough.
-    def proven(i):
-        lv = effective_level(i, year)[0]
-        return lv == "A" or (lv == "B" and not i.get("test_year"))
-    no_proof = not any(proven(i) for i in base)
-    return (NO_PROOF_WEIGHTS if no_proof else BASE_WEIGHTS), no_proof
-
-
-def near_ties(ranked, w):
+def groups(ranked, w):
+    """Places too close to call: a group starts with its best product and takes everyone within
+    GROUP_GAP points of it. Products with Prop 65 never share a group with the others."""
     out = []
-    for k in TIE_BOUNDARIES:
-        if len(ranked) > k:
-            a, b = ranked[k - 1]["best"], ranked[k]["best"]
-            if a["prop65"] == b["prop65"] and total(a, w) - total(b, w) < TIE_GAP:
-                out.append((k, a["brand"], b["brand"], total(a, w), total(b, w)))
+    for p in ranked:
+        t, first = total(p["best"], w), out[-1][0]["best"] if out else None
+        if first and first["prop65"] == p["best"]["prop65"] and total(first, w) - t <= GROUP_GAP + EPS:
+            out[-1].append(p)
+        else:
+            out.append([p])
     return out
 
 
@@ -582,18 +560,17 @@ def sale_check(items, brands, year, w, ranked):
 
 
 def complaints_report(items, ranked):
-    """Complaints of finalists: 1–3★ share vs the category, confirmed themes, penalty, flags."""
+    """Complaints of finalists: 1–3★ share vs the category, confirmed themes, flags."""
     by_name = {i["name"]: i for i in items}
-    top = [p["best"]["name"] for p in ranked[:12]]
+    top = [p["best"]["name"] for p in ranked[:REVIEWS_TOP]]
     shares = [low_share(i) for i in items if low_share(i) is not None]
     med = statistics.median(shares) if len(shares) >= 3 else None
     lines, missing = [], []
     for n, name in enumerate(top, 1):
         i = by_name[name]
         sh = low_share(i)
-        if "complaint_themes" not in i and "complaints_penalty" not in i:
+        if "complaint_themes" not in i:
             missing.append(i.get("brand", name))
-        pen, flags = complaint_penalty(i)
         themes = i.get("complaint_themes") or {}
         parts = [f"#{n} {name[:40]}"]
         if sh is not None:
@@ -603,22 +580,20 @@ def complaints_report(items, ranked):
             parts.append("themes " + ", ".join(f"{t} {c}" for t, c in sorted(themes.items(), key=lambda x: -x[1])))
         if i.get("low_reviews_read") is not None:
             parts.append(f"read {i['low_reviews_read']}")
-        if pen:
-            parts.append(f"penalty −{pen:g}")
-        parts += flags
+        parts += complaint_flags(i)
         if len(parts) > 1:
             lines.append("  " + " | ".join(parts))
     if lines or missing:
-        print("\nComplaints (top 12" + (f"; median 1–3★ share {med:.1%}" if med is not None else "") + "):")
+        print(f"\nComplaints (first {REVIEWS_TOP}" + (f"; median 1–3★ share {med:.1%}" if med is not None else "") + "):")
         for l in lines:
             print(l)
         if missing:
             print("  Reviews not read yet: " + ", ".join(missing) + " — read them or mark 'reviews not read'.")
 
 
-def print_table(ranked, w, no_proof):
+def print_table(ranked, w):
     """The top itself."""
-    print("Weights:", w, "(no level A or current certificate — weights redistributed)" if no_proof else "")
+    print("Weights:", w)
     print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | {CUR.strip()}/dose")
 
     def line(prefix, r):
@@ -645,9 +620,9 @@ def price_date_report(top12, today):
 
 def oxidation_report(items):
     """Oils with a high TOTOX."""
-    oxidized = [i for i in items if oxidation_penalty(i)]
+    oxidized = [i for i in items if high_oxidation(i)]
     if oxidized:
-        print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}, Quality −{TOTOX_PENALTY}) — say so in cons: "
+        print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}) — say so in cons: "
               + ", ".join(f"{i['name']} ({i['totox']:g})" for i in oxidized))
 
 
@@ -673,28 +648,18 @@ def limit_report(top12, limits):
                 print(f"  {name}: {', '.join(o)}")
 
 
-def robustness_report(rows, ranked, w):
-    """Does the leader or the top 3 change with the weights?"""
-    base_top3 = [p["best"]["brand"] for p in ranked[:3]]
-    print("\nRobustness (weight ±10, taken from price):")
-    stable = True
-    for crit in ("quality", "brand"):
-        for d in (-10, 10):
-            if w[crit] + d < 0 or w["price"] - d < 0:
-                continue
-            w2 = dict(w, **{crit: w[crit] + d, "price": w["price"] - d})
-            top3 = [p["best"]["brand"] for p in rank(rows, w2)[:3]]
-            changed = top3[0] != base_top3[0] or set(top3) != set(base_top3)
-            stable &= not changed
-            print(f"  {NAMES[crit].lower()} {w2[crit]}, price {w2['price']}: leader {top3[0]}; "
-                  f"top 3 {'changes: ' + ', '.join(top3) if changed else 'same'}")
-    print("Result: ranking is robust" if stable else "Result: leader/top 3 depend on weights — say so in the output")
-
-
-def tie_report(ranked, w):
-    """Near ties at the boundaries of the top."""
-    for k, a, b, ta, tb in near_ties(ranked, w):
-        print(f"Near tie at the {k}/{k + 1} boundary: {a} {ta:.2f} and {b} {tb:.2f} — say so in the output.")
+def group_report(ranked, w):
+    """Equal products: a place inside a group means nothing."""
+    print(f"\nGroups (within {GROUP_GAP} points — equal, the order inside means nothing; say so in the output):")
+    n = 1
+    for k, g in enumerate(groups(ranked, w), 1):
+        if n > 10:
+            break
+        last = n + len(g) - 1
+        print(f"  Group {k}: " + (f"#{n}" if n == last else f"#{n}–{last}") + " " + ", ".join(p["best"]["brand"] for p in g)
+              + (" — goes past 10th place: name the ones left out" if last > 10 else "")
+              + (" (Prop 65)" if g[0]["best"]["prop65"] else ""))
+        n = last + 1
 
 
 def test_age_report(items, year):
@@ -851,8 +816,7 @@ def main():
         print()
 
     if opts["shortlist"] is not None:
-        w, _ = weights_for(items, year)
-        shortlist(criteria(items, {}, year), w, opts["shortlist"])
+        shortlist(criteria(items, {}, year), WEIGHTS, opts["shortlist"])
         return
 
     if isinstance(data, list):
@@ -863,7 +827,7 @@ def main():
             print(f"WARNING: no brand data for {', '.join(missing)} — their Brand = 0.\n")
 
     rows = criteria(items, brands, year)
-    w, no_proof = weights_for(items, year)
+    w = WEIGHTS
 
     if opts["compare"]:
         compare(rows, w, *opts["compare"])
@@ -874,13 +838,12 @@ def main():
     top12 = [by_name[p["best"]["name"]] for p in ranked[:12]]
     limits = data.get("limits", {}) if isinstance(data, dict) else {}
 
-    print_table(ranked, w, no_proof)
+    print_table(ranked, w)
     price_date_report(top12, today)
     oxidation_report(items)
     retailer_report(top12)
     limit_report(top12, limits)
-    robustness_report(rows, ranked, w)
-    tie_report(ranked, w)
+    group_report(ranked, w)
     sale_check(items, brands, year, w, ranked)
     test_age_report(items, year)
     brand_check_report(ranked, brands, today)

@@ -24,14 +24,15 @@ The output is a document plus a ready-to-paste Notion table: product (linked to 
 ## Methodology in brief
 
 1. **Filter.** One product — one row, in its largest package. Only the pure single-ingredient form you ask for. Blends (a second active ingredient in Supplement Facts), gummies and alternative forms (another salt, sustained release, liposomal…) go to exclusions with a one-line reason. Discontinued and out-of-stock products are listed separately. A product rated below 4.0 with 100+ reviews is excluded as mass dissatisfaction.
-2. **Five criteria, 0–100 each** (default weights): verified quality 40, brand 15, composition 15, price 15, reviews 15. If no product has independent lab numbers or a current NSF / USP certificate, the weights become 25/20/20/20/15.
+2. **Five criteria, 0–100 each** (default weights): verified quality 40, brand 15, composition 15, price 15, reviews 15.
    - **Verified quality** — evidence levels per product: **A** independent lab numbers (Labdoor, IFOS…), **B** a current NSF / USP certificate that tests content and contaminants, **C** a published batch COA, a public pass verdict, or an anti-doping certificate only, **D** bare badges ("Lab Tested", "GMP"). Certificates never carry over between versions of a product (regular → micronized, 150 mg → 200 mg, 450 g → 500 g).
    - **Brand** — age, line certificates, GMP in a registry, disclosed manufacturer, public COAs; penalties for FDA warning letters, failed independent tests and Prop 65 notices from the California Attorney General database. Unchecked penalties are flagged, never silently treated as clean.
    - **Composition** — reference raw material (Creapure®, Suntheanine®, PurCaf®…), clean excipients, whether the dose fits whole capsules and how many it takes.
    - **Price** — per typical dose of the active substance (elemental magnesium, not the salt; EPA+DHA, not fish oil), or per round amount of it where there's no exact dose, relative to the cheapest.
-   - **Reviews** — Bayesian rating, slightly lowered for products with fewer than 50 reviews, plus a penalty for complaint themes confirmed by reading 1–3★ reviews. Serious themes (counterfeit, foreign matter, spoilage, broken seal, underfill) weigh far more than taste; normal properties of the substance (e.g. "felt no effect" for L-theanine) aren't penalized. Five or more reports of a serious theme stop the run and ask you.
+   - **Reviews** — Bayesian rating, slightly lowered for products with fewer than 50 reviews. Complaints confirmed by reading 1–3★ reviews of the first 5 and the recommended products are listed in the cons, not scored; normal properties of the substance (e.g. "felt no effect" for L-theanine) don't count. Five or more reports of a serious theme (counterfeit, foreign matter, spoilage, broken seal, underfill) stop the run and ask you.
 3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation. For the first 5 and the recommended products the skill also looks at other shops: a product that two or more of them warn about keeps its place but is never recommended.
-4. **Honesty checks.** The script reports robustness to weight changes, near ties (under 1.5 points), stale prices, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
+4. **Groups, not false precision.** Products within 3 points are shown as equal: one wrong brand fact moves a product that far.
+5. **Honesty checks.** The script reports stale prices, products that rank high only because of a sale, new products and products with few reviews, and categories where verified data is so thin that brand and price decide the order.
 
 ## Requirements
 
@@ -63,7 +64,7 @@ skills/iherb-best-supplements/
     ├── notion_brands.py        # Notion brand database rows → score.py input
     ├── test_score.py           # automated tests of the scoring
     ├── test_browser.js         # automated tests of the browser scripts' parsing rules
-    ├── fixtures/               # frozen real runs (creatine, L-theanine, omega-3, vitamin D3, calcium + magnesium, Dec 2026)
+    ├── fixtures/               # frozen real runs (creatine, L-theanine, omega-3, vitamin D3, calcium + magnesium, guarana, Dec 2026)
     └── browser/                # JavaScript for Claude in Chrome: catalog, products, reviews, registries
 ```
 
@@ -74,7 +75,7 @@ python3 skills/iherb-best-supplements/scripts/test_score.py
 node skills/iherb-best-supplements/scripts/test_browser.js
 ```
 
-The tests cover scoring, weights, dose fit, Prop 65 ordering, complaint penalties, the rating floor, the Notion round trip, duplicate packages, and frozen creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
+The tests cover scoring, groups, dose fit, Prop 65 ordering, complaint flags, the rating floor, the Notion round trip, duplicate packages, and frozen creatine, L-theanine, omega-3, vitamin D3, calcium + magnesium and guarana runs whose order must not change unless the methodology changes on purpose. The second file checks the parsing rules of the browser scripts. They run on every push via GitHub Actions. A new `## X.Y.Z` section at the top of `CHANGELOG.md` pushed to `main` creates release `vX.Y.Z` with `iherb-best-supplements.skill` attached — no manual tagging or packing. After editing the skill text, also walk through `references/regression-cases.md`.
 
 ## Limitations
 

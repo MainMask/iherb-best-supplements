@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 — 2026-12-27
+
+Simpler: scoring terms that never changed a result are gone, the rules carry no case histories, and close scores are shown as equal. Checked on six frozen runs: no product leaves a top 10; places change only in L-theanine (2nd and 3rd swap).
+
+- Groups instead of false precision: products within 3 points are equal. One wrong brand fact moves a product that far. This replaces the near-tie and robustness reports.
+- One set of weights (40/15/15/15/15) for every category. Totals of tops without certified products differ from version 1.
+- Complaints and high oxidation (TOTOX) are no longer scored: they are flagged and go to cons. A serious theme with 5+ reports still asks the user.
+- Reviews are read for the first 5 and the recommended products instead of 12. The old `complaints_penalty` field is ignored.
+- A plant in the NSF registry counts as a disclosed manufacturer if its address matches the brand site.
+- `SKILL.md` is 45 % shorter. Cases with brands and dates are only in `references/regression-cases.md`; a test keeps dated cases out of the rules.
+
 ## 1.8.3 — 2026-12-27
 
 After a test run on guarana. Formulas and weights don't change, and the frozen tops keep their order.

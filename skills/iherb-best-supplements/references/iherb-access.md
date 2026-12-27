@@ -27,20 +27,20 @@ Useful when a script breaks and you need another source:
   - `.rating-count`: `title` attribute like "4.7/5 - 1,234 Reviews" — rating and labeled review count;
   - "Notify me" / "Out of stock" in the card text — out of stock.
 - `catalog.js` takes the category's options: `format`, `flavored`, `keep`, `exclude`. Set them from the preset; without `format` nothing is dropped by format.
-- The category can miss products that iHerb sells (Legion Triton fish oil, December 2026): run `ihCatalog.search([...])` and look through `list(0, 40, 'extra')`.
+- The category can miss products that iHerb sells: run `ihCatalog.search([...])` and look through `list(0, 40, 'extra')`.
 - Screen out blends by keywords (with, &, +, plus, GABA, magnesium, caffeine, melatonin, gummies, chewable, drops, liquid, powder, lozenge…), and look through the screened-out ones by eye. Keywords give false matches: "hydration" catches "monohydrate", "with" catches "Made with Creapure®". Match on word boundaries (`\bhydration`) and check excluded listings with reference raw material separately.
 - Check candidates' Supplement Facts by loading product pages in the same background loop. The words "NSF", "ISO", "GMP", "iTested", "Informed" appear in the header and footer of every iHerb page — search for them only inside product blocks (Overview, Supplement Facts, Certifications), otherwise every product "has" them.
 
 ## Prices of another region
-If the region isn't US, open the products on its site in the browser (am.iherb.com and so on): `products.js` returns `price`, `currency` and `availability` from the page. Put the currency in `data.json` (`currency`). Prices of regions differ by more than the exchange rate, so they can change the order: in December 2026 Viva Naturals fish oil was 32 % cheaper per gram than Sports Research in the US and only 8 % cheaper on am.iherb.com. Never convert or mix them. A site can show a currency chosen by the user (rubles on am.iherb.com) — take it as is.
+If the region isn't US, open the products on its site in the browser (am.iherb.com and so on): `products.js` returns `price`, `currency` and `availability` from the page. Put the currency in `data.json` (`currency`). Prices of regions differ by more than the exchange rate, so they can change the order. Never convert or mix them. A site can show a currency chosen by the user (rubles on am.iherb.com) — take it as is.
 
 ## USD prices (region US)
-A regional site hides products sold only in the US (December 2026: Mason and Nature Made D3 1000 IU × 300 were missing on am.iherb.com; a direct link there answers HTTP 451). For a US top, after the regional catalog search www.iherb.com too: the fetcher, or a browser that opens the US version, for the substance and for the brands found in the registries. If the US version can't be opened, say that US-only products may be missing.
+A regional site hides products sold only in the US (a direct link to them there answers HTTP 451). For a US top, after the regional catalog search www.iherb.com too: the fetcher, or a browser that opens the US version, for the substance and for the brands found in the registries. If the US version can't be opened, say that US-only products may be missing.
 
 If the browser opens a regional version (prices in rubles, drams, etc.), the browser catalog is good only for picking candidates and choosing the size. Get USD for finalists like this:
 1. Category page 1 on www.iherb.com via the fetcher.
 2. The product page on www.iherb.com via the fetcher. The response may be a cached copy — put its date next to the price. If copies have different dates, give the range in "Prices as of". Put the date into `price_date` (a live page — today).
-   A copy older than 14 days isn't enough for a finalist: open the page of another package size of the same product — it lists the prices of all sizes and may be live (no copy date in the response). In December 2026 the October copy of Sports Research fish oil ×180 showed $56.62 while the live ×60 and ×120 pages showed $78.97 for it; the old price would have made it the leader. Take the price from the newest page; no newer one — keep the old price with its date and name it in the output.
+   A copy older than 14 days isn't enough for a finalist: open the page of another package size of the same product — it lists the prices of all sizes and may be live (no copy date in the response). Take the price from the newest page; no newer one — keep the old price with its date and name it in the output.
 3. Search results with a price on www.iherb.com.
 Don't guess the product page address: find it in search results. If results show only a regional iHerb page (ca., uk., etc.) or a mirror with the same ID (vitacost.com/products/…-{ID}), take the `/pr/{slug}/{ID}` path from it and open it on www.iherb.com.
 If USD can't be obtained, don't convert the regional price; mark it "≈" with the source and add it to manual review. Don't change the currency in site settings without the user's consent: they are the user's settings.
@@ -61,17 +61,17 @@ iHerb reviews load via script: `fetch` of the reviews page doesn't return them, 
 - Take text from `document.body.innerText` and split by "Posted on": each chunk has a date, country, title and text. Element classes on the page change; don't rely on them.
 - Accumulate results per product in `sessionStorage`: it survives the move to the next reviews page.
 - Sometimes navigation opens another page (a reviewer's profile) — check `location.pathname` before parsing.
-- Confirm keyword-found themes by reading the text (penalty rules are in SKILL.md, Stage 3).
-Finalists only (places 1–12 after the first full scoring).
+- Confirm keyword-found themes by reading the text (what to pass on is in SKILL.md, Stage 3).
+Only the first 5 places after the first full scoring and the products you recommend.
 
 ## Prop 65 wording
-A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. Tobias) says the opposite. `products.js` marks such pages `P65?` — read the sentence. A warning says the product "can expose you to chemicals … known to the State of California".
+A mention isn't a warning: "guaranteed to be within Proposition 65 limits" says the opposite. `products.js` marks such pages `P65?` — read the sentence. A warning says the product "can expose you to chemicals … known to the State of California".
 
 Short forms are warnings too: "Prop 65 - Reproductive harm", "WARNING: Cancer - www.P65Warnings.ca.gov".
 
 ## Prop 65 in other shops
 Only the first 5 and the products you recommend (rule 1). The check must stay cheap:
-- One web search per product: `{brand} {product} {size} Prop 65 warning lead`. In December 2026 it was enough for calcium + magnesium: the results quote the warning itself, no page has to be opened. Open a page only if the quote doesn't show which product it belongs to.
+- One web search per product: `{brand} {product} {size} Prop 65 warning lead`. The results usually quote the warning itself. Open a page only if the quote doesn't show which product it belongs to.
 - Two independent shops found — stop, the rule applies. Nothing useful in the results — write `[]` and "no warning found in other shops". Don't repeat the search with other words and don't walk through shops one by one.
 - Search doesn't work at all — leave the field out and say "other shops not checked". It never blocks the output.
 
@@ -79,8 +79,8 @@ What counts:
 - The same product: same brand, strength and actives. Another package size counts (name it); a variant with an extra active, another form or another salt doesn't.
 - The warning on the product page. A general Prop 65 page of the shop and questions from buyers don't count.
 - Copies of one listing are one shop: Ubuy and similar resellers repeat Amazon.
-- A shop page that says "Prop 65 Warning: No" is worth naming when shops disagree, but it isn't proof (21st Century Calcium Magnesium Zinc: "No" at Thrifty White, a warning on Amazon).
-- A brand page with the warning text but no product named (21st Century, "Prop 65 Notification") is a general notice: name it, don't demote the product.
+- A shop page that says "Prop 65 Warning: No" is worth naming when shops disagree, but it isn't proof.
+- A brand page with the warning text but no product named is a general notice: name it, don't demote the product.
 - Write down the substance if it's named.
 
 ## Brand site
@@ -90,5 +90,5 @@ What counts:
 - A "California Prop 65" link in the site footer and generic "read labels, warnings…" are not a product warning. Check which block the match is in.
 - If the brand is an iHerb private label (California Gold Nutrition and other iHerb Brands), the brand site = iHerb; say so in the Prop 65 line.
 - No product page on the site (site search and search results found nothing) — the product is not demoted: "not checked on the brand site: no product page", add to manual review with a link to the site.
-- Discontinuation: look for "discontinued" and "while supplies last" on the brand's product page. iHerb may not say it: in December 2026 Vitacost D3 was being discontinued on vitacost.com and "In stock" on iHerb.
+- Discontinuation: look for "discontinued" and "while supplies last" on the brand's product page. iHerb may not say it.
 - Also look there for a "Certificate of Analysis" / "Lab results" link: a page with COAs by lot number means `public_coa` for the brand.

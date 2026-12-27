@@ -76,7 +76,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Situation | Expected result | Rule |
 | --- | --- | --- |
 | Your pick is the product in 2nd place | one sentence on why it isn't the leader, everywhere it's recommended | stage 5 |
-| First and second place 1.3 points apart (Theralogix, Viva Naturals) | near tie: both named | stage 4 (automated test) |
+| Group 4 holds places 9–11 (creatine, omega-3) | the 11th is named as equal to the 10th | stage 4 |
+| First and second place 1.3 points apart (Theralogix, Viva Naturals) | one group: equal, neither presented as better | stage 4 (automated test) |
 
 | "Is there anything better?" answered with a product outside the top (Nature Made Ca-Mg-Zn, "Discontinued" on the brand site) | checked by rule 6 before it's named | rule 6 |
 | Label serving has 500 mg magnesium at a limit of 350 | in cons, with a safe number of tablets; not scored | rule 5 (automated test) |
@@ -105,7 +106,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | --- | --- | --- |
 | NSF record for a 450 g tub, iHerb sells 500 g (Sports Research) | certificate doesn't carry over → level C | evidence levels |
 | iTested badge "Coming Soon" (AlphaWave) | level D, no report | evidence levels |
-| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level B with `test_year`, "iHerb's own program, one lot" in pros; on its own doesn't keep the base weights | evidence levels (automated test — D3 order) |
+| iTested report with an outside lab, lot, content and heavy metals (CGN D3 2000 IU, May 2025) | level B with `test_year`, "iHerb's own program, one lot" in pros | evidence levels (automated test — D3 order) |
 | iTested report without the lot, the lab name or heavy metals | level C | evidence levels |
 | COA lookup by lot number on the brand site (Nordic Naturals, NutraBio), no report opened | level D; `public_coa: true` for the brand | evidence levels |
 | Class II recall: one lot of another strength mislabeled (21st Century D3, 2021) | no penalty, named in cons | brand-checks.md |
@@ -115,9 +116,9 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | NSF search for "vitamin d3" doesn't show 21st Century | search by other spellings and by brand before the shortlist | stage 3, brand-checks.md |
 | The FDA database shows nothing, an open source dates a letter to 2016 (Threshold Enterprises, Source Naturals) | `serious_fda: "old"`, linked; without it guarana has another leader | brand-checks.md (automated test) |
 | Brand database record is two weeks old, the brand is in the first 5 (Nutricost: GMP "no", NSF registry "yes") | FDA and GMP checked again; the difference is named, nothing written without consent | stage 3, brand-checks.md |
+| Nutricost: the site has no manufacturer line, but its address is a plant in the NSF registry | `manufacturer_disclosed: true` | brand-checks.md |
 | ConsumerLab reports a failure but the product is paywalled | `failed_independent_test: null`, manual review | brand-checks.md |
-| One product with a current NSF or USP certificate, the rest level D (Thorne calcium + magnesium) | base weights 40/15/15/15/15: Thorne ahead of the cheapest untested NOW | stage 4 (automated test) |
-| Level A only on a product with Prop 65, no certificates | weights 25/20/20/20/15 | stage 4 (automated test) |
+| One product with a current NSF or USP certificate, the rest level D (Thorne calcium + magnesium) | Thorne ahead of the cheapest untested NOW | stage 4 (automated test) |
 | IFOS lists this product with an unexpired lot and a report | level A; the lot date is an expiry date, not `test_year` | evidence levels |
 | IFOS logo, but only the raw material supplier is in the registry (CGN Omega 800, Doctor's Best) | at most C | evidence levels |
 | Consumer Reports failed another product of the brand (CGN Kids Omega-3) | `failed_independent_test: true` for the brand, plus one failed test in `lab_tests` | brand-checks.md |
@@ -126,7 +127,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Products approved only in ConsumerLab's paid certification program (Carlson, 7) | not counted in `lab_tests` | brand-checks.md |
 | Brand database says "not checked" for failed tests of a finalist | search and fill before the output; a record from the database isn't proof | stage 3, brand-checks.md |
 | Oxidation test known only from a forum retelling | not scored, named in the output with its source | independent sources |
-| IFOS report with TOTOX 17.5 at a limit of 19.5 (DaVinci) | level A, Quality −10, named in cons; with 7–9 — no penalty | stage 3–4 (automated test) |
+| IFOS report with TOTOX 17.5 at a limit of 19.5 (DaVinci) | level A, not scored, flagged and named in cons | presets.md, stage 4 (automated test) |
 | Lemon-flavored oil with a high TOTOX | `totox` left out, said in the output | presets.md, oxidation |
 | 2 IFOS lots vs 173 | same score; the number of lots is named | stage 3 |
 | Brand site links to its IFOS lot reports (InnovixLabs, OmegaVia) | `public_coa: false`: already counted in Quality | brand-checks.md |
@@ -140,7 +141,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Reviews
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties (presets.md) |
+| 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes | stage 3, normal properties (presets.md) |
 | "Side effects" theme matched in a review saying it "reduces heart palpitations" | false match, doesn't count (confirm themes by reading) | stage 3 |
 | "Taste is good", "tasteless", "dissolves well" | not a complaint | reviews.js (automated test) |
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
@@ -149,14 +150,14 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | 46 reviews, on iHerb since 2010 (KAL Guarana) | "few reviews", not "new product" | stage 4 (automated test) |
 | Raw material and excipients are the same for every product (guarana) | the script says Composition doesn't separate them | stage 4 (automated test) |
 | Three products passed (guarana) | short output, no padding; the script prints "Small top" | stage 4 (automated test) |
-| One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |
+| One underfill review (BUBS: 366 g instead of 450) | named in cons | stage 3 |
 
 ## Rating floor and complaints
 | Situation | Expected result | Rule |
 | --- | --- | --- |
 | Rating 3.9 with 150 reviews | excluded by the rating floor, listed in exclusions | stage 2 (automated test) |
 | Rating 3.7 with 3 reviews | not excluded (too few ratings) | stage 2 (automated test) |
-| 3 confirmed counterfeit reports | serious theme, penalty −10 on Reviews | stage 3–4 (automated test) |
+| 3 confirmed counterfeit reports | not scored; first in "Complaints:" in cons | stage 3 (automated test) |
 | 5 confirmed spoilage reports | MANUAL REVIEW: show examples, ask the user whether to keep it | stage 3–4 (automated test) |
 | 1–3★ share well above the category median | flagged HIGH, said in the output and "Complaints:" | stage 3 (automated test) |
 | Confirmed complaints at a finalist | "Complaints: …" line at the end of "Cons", serious themes first | stage 5 |
