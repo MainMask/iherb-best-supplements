@@ -28,7 +28,7 @@ data.json:
       "extra_confirmations": 0,      # extra independent confirmations for the product (+5 each)
       "totox": 5.2,                  # oils only, optional: total oxidation from the latest lot report of this
                                      # product. Above 15 the Quality score loses 10; omit if there is no
-                                     # report or a flavor makes a high value unreliable (SKILL.md)
+                                     # report or a flavor makes a high value unreliable (presets.md)
       "reference_raw": true,         # reference raw material (Creapure®, Suntheanine® …)
       "clean_excipients": true,      # no unnecessary excipients
 
@@ -56,7 +56,7 @@ data.json:
                                      # one row: no Prop 65, then the largest package, then the best score
       "prop65": false,               # Prop 65 on the product itself (iHerb or brand site): the
                                      # product goes after all products without Prop 65 (old name prop65_shown)
-      "prop65_retailers": ["Amazon", "VitaminLife"],  # finalists: other shops that show a Prop 65 warning for
+      "prop65_retailers": ["Amazon", "VitaminLife"],  # first 5 and picks: other shops that show a Prop 65 warning for
                                      # this exact product. [] — checked, none; missing — not checked.
                                      # Doesn't change the score; from 2 shops on it's never recommended
       "label_daily": {"magnesium": 500},  # optional: nutrients with an upper limit, per day at the full label
@@ -69,7 +69,7 @@ data.json:
       "complaint_themes": {"taste": 3},  # finalists only: themes CONFIRMED by reading, count of reviews.
                                      # Serious: fake, foreign, spoiled, seal, underfill.
                                      # Minor: side (beyond normal for the substance), taste, noeffect, other.
-                                     # Leave out the substance's normal properties (SKILL.md table).
+                                     # Leave out the substance's normal properties (references/presets.md).
                                      # Read the reviews and found nothing — {} (a missing field means
                                      # "not read yet").
                                      # Old format: "complaints_penalty": 0–5 instead of themes.
@@ -742,9 +742,9 @@ def main():
         print("\nProp 65 warnings in other shops — say so in the Prop 65 line and in cons:")
         for n, name, f in warned:
             print(f"  #{n} {name}: {f}")
-    not_searched = [i["name"] for i in top12[:10] if "prop65_retailers" not in i]
+    not_searched = [i["name"] for i in top12[:5] if "prop65_retailers" not in i]
     if not_searched:
-        print("\nOther shops not checked for Prop 65 (top 10): " + "; ".join(not_searched))
+        print("\nOther shops not checked for Prop 65 (top 5; also check every product you recommend): " + "; ".join(not_searched))
     limits = data.get("limits", {}) if isinstance(data, dict) else {}
     over = [(i["name"], over_limit(i, limits)) for i in top12]
     if any(o for _, o in over):

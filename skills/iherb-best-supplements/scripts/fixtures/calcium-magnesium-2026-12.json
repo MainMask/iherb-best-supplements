@@ -297,7 +297,10 @@
    "complaint_themes": {},
    "label_daily": {
     "magnesium": 500
-   }
+   },
+   "prop65_retailers": [
+    "Amazon"
+   ]
   },
   {
    "name": "Swanson Albion Calcium & Magnesium, 60 caps",
@@ -360,7 +363,8 @@
    "complaint_themes": {},
    "label_daily": {
     "magnesium": 600
-   }
+   },
+   "prop65_retailers": []
   },
   {
    "name": "Thorne Calcium-Magnesium Malate, 240 caps",
@@ -387,7 +391,8 @@
    },
    "label_daily": {
     "magnesium": 300
-   }
+   },
+   "prop65_retailers": []
   },
   {
    "name": "Vitacost Calcium (citrate + Mg), 250 caps",

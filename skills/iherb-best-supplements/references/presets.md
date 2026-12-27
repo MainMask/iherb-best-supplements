@@ -1,0 +1,18 @@
+# Category presets
+
+| Category | Form | Format | Price per | Reference | Normal properties (not penalized in reviews) | Category specifics |
+| --- | --- | --- | --- | --- | --- | --- |
+| Creatine | monohydrate | powder | 5 g monohydrate | Creapure® / Creavitalis® (AlzChem) | taste, poor solubility, clumping, bloating, water retention, "felt no effect" | — |
+| Caffeine | anhydrous | capsules / tablets | 100 mg caffeine | PurCaf® | bitter tablet, jitters, insomnia, fast heart rate, anxiety, "works weakly" | — |
+| L-theanine | L-form (DL- is a different form) | capsules, including softgels | 200 mg L-theanine | Suntheanine® (Taiyo) | drowsiness, "felt no effect", mild headache, capsule size | — |
+| Omega-3 (fish oil) | fish oil concentrate with both EPA and DHA (TG, rTG or ethyl esters), EPA + DHA at least 50 % of the oil | capsules (softgels) | 1 g EPA+DHA (`by_amount`) | none | fishy burps, mild fish smell, reflux, capsule size, "felt no effect" | flavor is normal (lemon); normal excipients: tocopherols, rosemary extract, flavor oil, enteric coating; certificate: IFOS; also look for oxidation tests (peroxide, anisidine, TOTOX): TOTOX of the latest lot report goes into `totox`. Other forms: krill, algae, cod liver, 3-6-9, EPA-only, DHA-only |
+| Vitamin D3 | cholecalciferol, from lanolin or lichen (one form; name the source in pros and cons) | capsules (softgels) | 2,000 IU (50 mcg) | none | "felt no effect", softgel size, neutral oily taste | carrier oil is one filler whatever its amount, even when Supplement Facts list it (Natural Factors: 200 mg flaxseed oil); traces of tocopherol or rosemary and a light flavor are normal; certificates: USP Verified, NSF/ANSI 173. Other forms: D2, D3 + K2, liposomal |
+| Calcium + magnesium | exactly these two actives, calcium to magnesium from 1:1 to 3:1; salts aren't separated: name them in the raw material column | tablets, capsules, softgels | 750 mg elemental calcium + magnesium (`by_amount`) | none | large tablets, laxative effect, chalky taste, "felt no effect" | `unit_amount` = elemental calcium + magnesium per unit; carbonate is taken with food, citrate also without; upper limit: magnesium 350 mg a day from supplements; certificates: NSF/ANSI 173, USP Verified. Mined and marine calcium can carry lead: check Prop 65 in other shops first. Other forms: with zinc, D3, K2 (near variants, stage 5) |
+
+For a new category build the same row yourself before Stage 1 and state it in the methodology. Never borrow another category's row. Columns:
+- **Price per** — a dose of the active substance: name what counts as active before collecting data (rule 4).
+- **Normal properties** — from the substance's label and safety reviews: what buyers say about the substance itself, not about the quality of a particular bottle.
+- **Category specifics** — the adult upper limit, if there is one; whether flavor is normal; excipients that do a job in this category (they don't break `clean_excipients`); the category's own certification program and tests, if any; which look-alike forms are other forms. Nothing special — "—".
+
+## Oxidation (oils only)
+`totox` — total oxidation from the latest lot report (IFOS, Labdoor). A certificate only says "within the limit", so an oil at 17.5 of 19.5 would otherwise score like one at 5. Above 15 costs 10 points of Quality; there are no finer steps, since it's one lot's number. Lemon and other flavor oils can inflate anisidine: if a flavored product has a high TOTOX, leave the field out and say so. No report — leave it out: no penalty, no bonus. Next to a lot-based certificate name the number of lots in the registry (2 vs 173): it's information, not a score — it depends on sales volume.

@@ -30,7 +30,7 @@ The output is a document plus a ready-to-paste Notion table: product (linked to 
    - **Composition** — reference raw material (Creapure®, Suntheanine®, PurCaf®…), clean excipients, whether the dose fits whole capsules and how many it takes.
    - **Price** — per typical dose of the active substance (elemental magnesium, not the salt; EPA+DHA, not fish oil), or per round amount of it where there's no exact dose, relative to the cheapest.
    - **Reviews** — Bayesian rating, slightly lowered for products with fewer than 50 reviews, plus a penalty for complaint themes confirmed by reading 1–3★ reviews. Serious themes (counterfeit, foreign matter, spoilage, broken seal, underfill) weigh far more than taste; normal properties of the substance (e.g. "felt no effect" for L-theanine) aren't penalized. Five or more reports of a serious theme stop the run and ask you.
-3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation. For the top 10 the skill also looks at other shops: a product that two or more of them warn about keeps its place but is never recommended.
+3. **Prop 65.** A product with a California Prop 65 warning (on iHerb or the brand's site) can stay in the top, but always below every product without one, and never as a recommendation. For the first 5 and the recommended products the skill also looks at other shops: a product that two or more of them warn about keeps its place but is never recommended.
 4. **Honesty checks.** The script reports robustness to weight changes, near ties (under 1.5 points), stale prices, products that rank high only because of a sale, new products with a short review history, and categories where verified data is so thin that brand and price decide the order.
 
 ## Requirements
@@ -52,6 +52,10 @@ skills/iherb-best-supplements/
 ├── SKILL.md                    # the skill: parameters, rules, stages, output format
 ├── references/
 │   ├── iherb-access.md         # how to read iHerb pages, prices, reviews, brand sites
+│   ├── presets.md              # category presets
+│   ├── scoring.md              # scoring formulas
+│   ├── scenarios.md            # own list, one brand, quick update, comparison
+│   ├── maintenance.md          # how to change and release the skill
 │   ├── brand-checks.md         # brand fields, registries, Notion brand database
 │   └── regression-cases.md     # cases from real runs to re-check after any edit
 └── scripts/

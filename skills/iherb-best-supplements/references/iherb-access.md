@@ -61,7 +61,7 @@ iHerb reviews load via script: `fetch` of the reviews page doesn't return them, 
 - Take text from `document.body.innerText` and split by "Posted on": each chunk has a date, country, title and text. Element classes on the page change; don't rely on them.
 - Accumulate results per product in `sessionStorage`: it survives the move to the next reviews page.
 - Sometimes navigation opens another page (a reviewer's profile) — check `location.pathname` before parsing.
-- Confirm keyword-found themes by reading the text (penalty rules are in SKILL.md).
+- Confirm keyword-found themes by reading the text (penalty rules are in SKILL.md, Stage 3).
 Finalists only (places 1–12 after the first full scoring).
 
 ## Prop 65 wording
@@ -70,11 +70,18 @@ A mention isn't a warning: "guaranteed to be within Proposition 65 limits" (Dr. 
 Short forms are warnings too: "Prop 65 - Reproductive harm", "WARNING: Cancer - www.P65Warnings.ca.gov".
 
 ## Prop 65 in other shops
-For the first 10 (rule 1). Search the web for `{brand} {product} {size} Prop 65 warning` and open Amazon plus 2–3 of: Swanson, VitaminLife, Vitacost, Herbsdaily, Gearisle, Walmart. Rules:
-- The same product: same brand, strength and actives. Another package size of it counts (name it); a variant with an extra active doesn't (NOW Magnesium & Calcium with zinc and D3 is another product).
-- Read the warning itself and write down the substance if it's named. A general notice about Prop 65 for the whole shop doesn't count.
-- Shops that copy one supplier feed aren't independent confirmations; say how many shops warn and which name the substance, not "confirmed by five sources".
-- Checked and nothing found — `[]`; not checked — leave the field out.
+Only the first 5 and the products you recommend (rule 1). The check must stay cheap:
+- One web search per product: `{brand} {product} {size} Prop 65 warning lead`. In December 2026 it was enough for calcium + magnesium: the results quote the warning itself, no page has to be opened. Open a page only if the quote doesn't show which product it belongs to.
+- Two independent shops found — stop, the rule applies. Nothing useful in the results — write `[]` and "no warning found in other shops". Don't repeat the search with other words and don't walk through shops one by one.
+- Search doesn't work at all — leave the field out and say "other shops not checked". It never blocks the output.
+
+What counts:
+- The same product: same brand, strength and actives. Another package size counts (name it); a variant with an extra active, another form or another salt doesn't.
+- The warning on the product page. A general Prop 65 page of the shop and questions from buyers don't count.
+- Copies of one listing are one shop: Ubuy and similar resellers repeat Amazon.
+- A shop page that says "Prop 65 Warning: No" is worth naming when shops disagree, but it isn't proof (21st Century Calcium Magnesium Zinc: "No" at Thrifty White, a warning on Amazon).
+- A brand page with the warning text but no product named (21st Century, "Prop 65 Notification") is a general notice: name it, don't demote the product.
+- Write down the substance if it's named.
 
 ## Brand site
 - Don't guess the product page address: find it by search (WebSearch restricted to the brand domain, then the site's own search `/search?q=…`).

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.1 — 2026-12-27
+
+Scores and places don't change.
+
+- Prop 65 in other shops is limited: one web search per product, only for the first 5 and the recommended products; stop at two shops; a failed search never blocks the output. On calcium + magnesium one search per product was enough and found an Amazon warning for Solgar.
+- One shop with a warning: the product can be recommended, but the warning is named in the same sentence.
+- SKILL.md is about a quarter shorter: presets, scoring formulas, other requests and maintenance are in `references/` and read when needed.
+- After a walk through the regression cases: the pick lines of the Notion template follow rule 1 in full, the quick update keeps `prop65_retailers`, references to rules are corrected.
+- New test: every reference file named in the skill exists and is named in SKILL.md.
+
 ## 1.8.0 — 2026-12-27
 
 After a test run on calcium + magnesium. The frozen L-theanine and omega-3 tops don't change. Creatine keeps its first six places, vitamin D3 its first five; below them a few places move. In calcium + magnesium Thorne, the only certified product, is 1st instead of NOW.

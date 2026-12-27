@@ -83,6 +83,7 @@ class CalciumMagnesiumRegressionTest(unittest.TestCase):
         self.assertEqual(order[-1], "Carlson")  # Prop 65
         out = subprocess.run([sys.executable, SCRIPT, self.PATH], capture_output=True, text=True, check=True).stdout
         self.assertIn("Herbsdaily — DON'T RECOMMEND", out)
+        self.assertIn("Amazon — one shop", out)
         self.assertIn("magnesium 500 at a limit of 350", out)
 
 
@@ -193,6 +194,21 @@ class EnglishOnlyTest(unittest.TestCase):
                 with open(os.path.join(folder, f), encoding="utf-8", errors="ignore") as fh:
                     bad += [f"{f}:{n}" for n, line in enumerate(fh, 1) if any("\u0400" <= c <= "\u04ff" for c in line)]
         self.assertEqual(bad, [])
+
+
+class FilesTest(unittest.TestCase):
+    """SKILL.md is split into parts: every file it or a reference names must exist and be named somewhere."""
+    def test_named_files_exist_and_none_is_orphaned(self):
+        import re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        refs = sorted(f for f in os.listdir(os.path.join(root, "references")) if f.endswith(".md"))
+        with open(os.path.join(root, "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        for f in refs:
+            self.assertIn(f"references/{f}", skill)
+        texts = [skill] + [open(os.path.join(root, "references", f), encoding="utf-8").read() for f in refs]
+        for name in set(re.findall(r"`references/([\w-]+\.md)`", "".join(texts))):
+            self.assertIn(name, refs)
 
 
 class DoseFitTest(unittest.TestCase):

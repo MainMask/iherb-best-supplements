@@ -6,6 +6,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
 2. Walk through the cases below against the current skill text: for each, find the rule that gives the expected result. No rule, or a rule giving something else, is a regression.
 
+"Stage 4" in the Rule column covers `references/scoring.md` too.
+
 ## Language
 | Situation | Expected result | Rule |
 | --- | --- | --- |
@@ -57,15 +59,15 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | US top, products collected on a regional site | the US version searched too: it has US-only listings | iherb-access.md |
 | Prices in two currencies in one file | the script stops | score.py (automated test) |
 | October copy shows $56.62, live pages of other sizes show $78.97 (Sports Research ×180) | $78.97; `price_date` = today | iherb-access.md (automated test — flag) |
-| "Rank my five links", one isn't a concentrate | it stays, with the reason in cons; nothing is added | short scenarios |
-| "A top of NOW Foods only" with six products | six rows, no duplicates, no padding | short scenarios |
+| "Rank my five links", one isn't a concentrate | it stays, with the reason in cons; nothing is added | scenarios.md |
+| "A top of NOW Foods only" with six products | six rows, no duplicates, no padding | scenarios.md |
 
 ## Category presets
 | Situation | Expected result | Rule |
 | --- | --- | --- |
 | Category without a preset row (zinc, magnesium alone) | the skill builds its own row and states it; doesn't use another category's row | parameters |
-| Enteric coating: fish oil vs caffeine | normal for fish oil, breaks `clean_excipients` for caffeine | presets, excipients |
-| D3 softgel with 200 mg flaxseed oil in Supplement Facts (Natural Factors) | carrier oil, not a second active | presets |
+| Enteric coating: fish oil vs caffeine | normal for fish oil, breaks `clean_excipients` for caffeine | presets.md, excipients |
+| D3 softgel with 200 mg flaxseed oil in Supplement Facts (Natural Factors) | carrier oil, not a second active | presets.md |
 | Lemon-flavored fish oil; fruit punch creatine | the first is a candidate, the second goes to flavored | rule 3 (automated test) |
 | 1,035 mg per softgel at $ per 1 g | `by_amount`: exact, not "over" | dose fit (automated test) |
 | 300 mg EPA+DHA per softgel at $ per 1 g (3.3 units) | many: 0 points for dose fit | dose fit (automated test) |
@@ -90,6 +92,10 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Brand's only notice is about a paper receipt (NatureWise, BPS) | `prop65_actions: false`, named in the output | brand-checks.md (automated test — D3 order) |
 | "Guaranteed to be within Proposition 65 limits" (Dr. Tobias) | not a warning, product not demoted | iherb-access.md (automated test) |
 | No warning on iHerb and the brand site, Amazon and VitaminLife name lead (NOW Calcium & Magnesium) | place kept; named in cons and the Prop 65 line; never recommended; amount unknown | rule 1 (automated test — flag) |
+| One search finds nothing useful | `[]`, "no warning found in other shops"; no walk through shops | iherb-access.md |
+| Search unavailable | field left out, "other shops not checked"; the output isn't blocked | iherb-access.md |
+| One shop warns about the pick (Solgar Calcium Magnesium Citrate, Amazon) | recommended only with the warning in the same sentence | rule 1 |
+| Ubuy repeats the Amazon listing (Solgar Calcium Magnesium Citrate) | one shop: only in cons | iherb-access.md |
 | Amazon warning on the variant with zinc and D3 | another product, doesn't count | iherb-access.md |
 | "Prop 65 - Reproductive harm" on an iHerb page | a warning | iherb-access.md (automated test) |
 | California AG search without quotes | not allowed: search in quotes and by legal entities (Thorne was found only that way) | brand-checks.md |
@@ -119,7 +125,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | Brand database says "not checked" for failed tests of a finalist | search and fill before the output; a record from the database isn't proof | stage 3, brand-checks.md |
 | Oxidation test known only from a forum retelling | not scored, named in the output with its source | independent sources |
 | IFOS report with TOTOX 17.5 at a limit of 19.5 (DaVinci) | level A, Quality −10, named in cons; with 7–9 — no penalty | stage 3–4 (automated test) |
-| Lemon-flavored oil with a high TOTOX | `totox` left out, said in the output | stage 3 |
+| Lemon-flavored oil with a high TOTOX | `totox` left out, said in the output | presets.md, oxidation |
 | 2 IFOS lots vs 173 | same score; the number of lots is named | stage 3 |
 | Brand site links to its IFOS lot reports (InnovixLabs, OmegaVia) | `public_coa: false`: already counted in Quality | brand-checks.md |
 | Consumer Reports: "met all standards", no numbers (Micro Ingredients) | level C with `test_year` | evidence levels |
@@ -132,7 +138,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Reviews
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties table |
+| 3 L-theanine reviews "felt no effect" | normal property of the substance, not passed to complaint_themes, no penalty | stage 3, normal properties (presets.md) |
 | "Side effects" theme matched in a review saying it "reduces heart palpitations" | false match, doesn't count (confirm themes by reading) | stage 3 |
 | "Taste is good", "tasteless", "dissolves well" | not a complaint | reviews.js (automated test) |
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
@@ -154,7 +160,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Quick update
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| Top brands have no brand-database records and no data.json with brands | don't change places, update facts only, offer to check brands | short scenarios (automated test — script warning) |
-| Brand data present, score order differs from the old note (L-theanine 2026-12-13: AlphaWave 2nd on price) | places follow the score; explain with `--compare`; user decides on the note | short scenarios |
+| Top brands have no brand-database records and no data.json with brands | don't change places, update facts only, offer to check brands | scenarios.md (automated test — script warning) |
+| Brand data present, score order differs from the old note (L-theanine 2026-12-13: AlphaWave 2nd on price) | places follow the score; explain with `--compare`; user decides on the note | scenarios.md |
 | Prices taken from cached copies of different dates | date range in "Prices as of" | stage 3, iherb-access.md |
 | The user said "don't write anything to Notion" | no writes at all, not even to the brand database | stage 5 |
