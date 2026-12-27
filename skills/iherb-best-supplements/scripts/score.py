@@ -138,9 +138,10 @@ TIE_BOUNDARIES = (1, 3, 10)
 TEST_STALE = 3              # test older than 3 years — flagged stale
 TEST_EXPIRED = 5            # older than 5 years — level D
 BRAND_CHECK_DAYS = 180      # brand check older than 6 months — recheck
-NEW_PRODUCT_REVIEWS = 50    # fewer reviews — "new product": the rating says little
-FEW_REVIEWS_MAX = 30        # Reviews score penalty at 0 reviews, fading to 0 at NEW_PRODUCT_REVIEWS
+FEW_REVIEWS = 50            # fewer reviews — flagged: the rating says little
+FEW_REVIEWS_MAX = 30        # Reviews score penalty at 0 reviews, fading to 0 at FEW_REVIEWS
 NEW_PRODUCT_MONTHS = 12     # on iHerb under a year — "new product"
+SMALL_TOP = 5               # fewer brands than this — "small top": medians and the top 3 say little
 RATING_FLOOR = 4.0          # below this with many reviews — mass dissatisfaction, excluded
 RATING_FLOOR_MIN_REVIEWS = 100
 SERIOUS_THEMES = ("fake", "foreign", "spoiled", "seal", "underfill")
@@ -355,7 +356,7 @@ def complaint_penalty(i):
 def few_reviews_penalty(i):
     """Little data is a minus, not a neutral rating. The Bayesian rating alone gives a product with
     a dozen reviews the category mean, as good as one with thousands."""
-    return FEW_REVIEWS_MAX * max(0.0, 1 - i["reviews"] / NEW_PRODUCT_REVIEWS)
+    return FEW_REVIEWS_MAX * max(0.0, 1 - i["reviews"] / FEW_REVIEWS)
 
 
 def low_share(i):
@@ -403,22 +404,25 @@ def has_prop65(i):
 
 
 def new_product_flag(i, today):
-    """Flag for products with a short history: must be mentioned in the output if the product is in
-    the top 3. few_reviews_penalty lowers their score a little, but a quality certificate can still
-    lift them to the top before buyer complaints accumulate."""
-    reasons = []
-    if i["reviews"] < NEW_PRODUCT_REVIEWS:
-        reasons.append(f"reviews: {i['reviews']}")
+    """Listed on iHerb for less than a year: buyers may not have found the problems yet."""
     fa = i.get("first_available")
-    if fa:
-        try:
-            y, mth = (int(x) for x in fa.split("-")[:2])
-        except ValueError:
-            sys.exit(f"{i['name']}: first_available must be YYYY-MM, not {fa!r}")
-        months = (today.year - y) * 12 + today.month - mth
-        if months < NEW_PRODUCT_MONTHS:
-            reasons.append(f"on iHerb {months} mo.")
-    return ", ".join(reasons)
+    if not fa:
+        return ""
+    try:
+        y, mth = (int(x) for x in fa.split("-")[:2])
+    except ValueError:
+        sys.exit(f"{i['name']}: first_available must be YYYY-MM, not {fa!r}")
+    months = (today.year - y) * 12 + today.month - mth
+    return f"on iHerb {months} mo., reviews: {i['reviews']}" if months < NEW_PRODUCT_MONTHS else ""
+
+
+def few_reviews_flag(i, today):
+    """Few reviews on a product that isn't new, or whose listing date is unknown. few_reviews_penalty
+    lowers its score a little, but a quality certificate can still lift it to the top."""
+    if i["reviews"] >= FEW_REVIEWS or new_product_flag(i, today):
+        return ""
+    fa = i.get("first_available")
+    return f"reviews: {i['reviews']}, " + (f"on iHerb since {fa}" if fa else "listing date unknown")
 
 
 def criteria(items, brands, year, price_key="_ppd"):
@@ -742,16 +746,29 @@ def brand_report(items, brands, ranked, year):
 
 
 def new_product_report(items, ranked, today):
-    """Products with a short review history in the top 10."""
-    newf = {i["name"]: new_product_flag(i, today) for i in items}
-    top3_new = [(p["best"]["brand"], newf[p["best"]["name"]]) for p in ranked[:3] if newf[p["best"]["name"]]]
-    other_new = [(n + 1, p["best"]["brand"], newf[p["best"]["name"]])
-                 for n, p in enumerate(ranked[3:10], 3) if newf[p["best"]["name"]]]
-    if top3_new:
-        print("\nNew products in the top 3 (short history — say so in the output): "
-              + "; ".join(f"{b} ({f})" for b, f in top3_new))
-    if other_new:
-        print("New products in places 4–10: " + "; ".join(f"#{n} {b} ({f})" for n, b, f in other_new))
+    """Products with a short history or few reviews in the top 10."""
+    for title, flag in (("New products", new_product_flag), ("Few reviews", few_reviews_flag)):
+        f = {i["name"]: flag(i, today) for i in items}
+        found = [(n, p["best"]["brand"], f[p["best"]["name"]]) for n, p in enumerate(ranked[:10], 1)
+                 if f[p["best"]["name"]]]
+        for where, part in (("in the top 3 — say so in the output", [x for x in found if x[0] <= 3]),
+                            ("in places 4–10", [x for x in found if x[0] > 3])):
+            if part:
+                print(f"\n{title} {where}: " + "; ".join(f"#{n} {b} ({t})" for n, b, t in part))
+
+
+def composition_report(items):
+    """Raw material and excipients that are the same for everyone don't tell the products apart."""
+    if len({brand_of(i) for i in items}) > 1 and len({(bool(i.get("reference_raw")), bool(i.get("clean_excipients")))
+                                                      for i in items}) == 1:
+        print("\nComposition doesn't separate the products: raw material and excipients score the same for all, "
+              "only dose fit differs. Say so in the output.")
+
+
+def small_top_report(ranked):
+    if len(ranked) < SMALL_TOP:
+        print(f"\nSmall top: brands passed: {len(ranked)}. Medians and \"top 3\" mean little here — "
+              "short output, don't pad the list.")
 
 
 def level_report(rows):
@@ -871,6 +888,8 @@ def main():
     new_product_report(items, ranked, today)
     complaints_report(items, ranked)
     level_report(rows)
+    composition_report(items)
+    small_top_report(ranked)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@ description: "Ranks the best supplements of an iHerb category (top-10 by one met
 
 # Top-10 supplements of an iHerb category
 
+Version: 1.8.3
+
 **Language.** Everything the user sees — chat, document, Notion note, pros and cons, exclusion reasons — is in the user's language: translate the quoted labels and the Notion template, keep the structure. An existing note with its own headings and labels keeps them word for word. For a new or empty note take the columns, labels and their order from one or two finished notes of the same kind in the user's Notion (same database or parent page) and add the lines the template requires in the same style; translate the template only if there are none. Property names of the brand database may be in any language (`--map`, `references/brand-checks.md`). Text in this repository is English only.
 
 Files (read each when you reach its stage):
@@ -33,7 +35,7 @@ Take them from the user's request; anything unspecified uses the default. Don't 
 | Brand database | the "Supplement Brands" database in Notion, if the user has one (`references/brand-checks.md`) |
 | Output | document (Docs) + Notion note; for a test run — chat only |
 
-**Presets** (creatine, caffeine, L-theanine, omega-3, vitamin D3, calcium + magnesium) are in `references/presets.md`: read it before Stage 1. For any other category build the same row by the rules there; never borrow another category's row.
+**Presets** (creatine, caffeine, L-theanine, omega-3, vitamin D3, calcium + magnesium, zinc, guarana) are in `references/presets.md`: read it before Stage 1. For any other category build the same row by the rules there; never borrow another category's row.
 
 ## Default rules
 These are the defaults the skill was built with; the user can override any of them in the request (e.g. "ignore Prop 65", "I am drug-tested").
@@ -83,7 +85,7 @@ Rating floor: a product rated below 4.0 with 100+ reviews is excluded — on iHe
 - **Brand site:** Prop 65 (rule 1), testing and manufacturing claims.
 - **Independent sources:** ConsumerLab (free news pages list the tested and approved products), Labdoor, Consumer Reports, SuppCo, Clean Label Project, NOW Foods tests, Informed Sport / NSF / USP registries, plus the program and tests from the preset's "Category specifics". Search both ways: "{brand} {substance} test" and "{substance} test failed". A failure reported only second-hand (forum, blog, retelling) isn't scored: name it in the output with its source.
 - **Registries before the shortlist:** look up the category in the certification registries (USP, NSF, the preset's program) before `--shortlist`: a level B product entered as D can miss the finalists. Search every spelling of the substance ("vitamin D", "D3", "cholecalciferol") and then each candidate brand and its legal name, through all result pages (`references/brand-checks.md`). Hyphens and word order matter too: "calcium magnesium" missed Thorne, "Calcium-Magnesium" found it.
-- **Brand:** first `python3 scripts/score.py data.json --shortlist 15`, then a full check of the 15 finalists per `references/brand-checks.md`. First pull records from the Notion brand database (`scripts/notion_brands.py rows.json --merge data.json`) and check only brands missing there or whose record is older than 180 days. Check the penalty fields (FDA, failed test, brand Prop 65) before reading reviews: they usually shift more places, and reviews are read only for the final finalists.
+- **Brand:** first `python3 scripts/score.py data.json --shortlist 15`, then a full check of the 15 finalists per `references/brand-checks.md`. First pull records from the Notion brand database (`scripts/notion_brands.py rows.json --merge data.json`) and check only brands missing there or whose record is older than 180 days. For the first 5 brands check FDA letters and the GMP registry again even if the record is fresh, and name every difference from the database. Check the penalty fields (FDA, failed test, brand Prop 65) before reading reviews: they usually shift more places, and reviews are read only for the final finalists.
 - **Evidence levels per product:**
   - A — an independent lab with published numbers for this product (including a Labdoor page with measured content and heavy metals);
   - A also covers a category certification program that publishes numbers per lot (IFOS for fish oil): the registry lists this exact product and at least one lot that hasn't expired, with a report. The date in the registry is the lot's expiry, not the test date — don't put it in `test_year`. A certificate of the raw material or its supplier only (KD-Pür®, vivoMega®, Golden Omega®) isn't a test of the product: at most C, and say so. The program's logo without a registry entry is a bare badge — D;
@@ -108,7 +110,9 @@ Every flag the script prints goes into the output or is resolved before it: "che
 - **Weak brand** (10 points or fewer in the top 10) — in cons "nothing verifiable about the brand"; never recommended, like rule 1.
 - **Price dates** — confirm on another size's page (`references/iherb-access.md`); what stays old is named with its date.
 - **High oxidation** — in cons with the number and the limit. **Test age** — in pros with the year.
-- **New product in the top 3** — name the nearest alternative with a long review history.
+- **New product or few reviews in the top 3** — name the nearest alternative with a long review history. "New" is under a year on iHerb; a product listed for years with under 50 reviews isn't new: say "few reviews".
+- **Composition doesn't separate** — say that raw material and excipients are the same for all and only dose fit counts there.
+- **Small top** (fewer than 5 brands) — short output: the table, comments, exclusions and what is unchecked. Skip "top 3 of N" conclusions and the comparison of 1–3★ shares with the median; say how many products passed.
 - **Quality barely distinguishable** — say plainly that verified product data is nearly absent and the order is driven by brand and price, and name who has better data.
 - `--compare "A" "B"` breaks down the difference between two brands by criterion — use it to explain the order and to compare with a past note.
 

@@ -1,0 +1,139 @@
+{
+ "date": "2026-12-27",
+ "currency": "USD",
+ "limits": {
+  "caffeine": 400
+ },
+ "items": [
+  {
+   "name": "Source Naturals Guarana Energizer 900 mg, 200 tabs",
+   "brand": "Source Naturals",
+   "level": "D",
+   "extra_confirmations": 0,
+   "reference_raw": false,
+   "clean_excipients": false,
+   "price": 30.09,
+   "regular_price": 30.09,
+   "price_date": "2026-12-27",
+   "units": 200,
+   "unit_amount": 200,
+   "dose": 100,
+   "form": "by_amount",
+   "prop65": false,
+   "prop65_retailers": [],
+   "label_daily": {
+    "caffeine": 400
+   },
+   "rating": 4.7,
+   "reviews": 2498,
+   "low_reviews_total": 195,
+   "low_reviews_read": 30,
+   "complaint_themes": {
+    "other": 3,
+    "side": 1
+   },
+   "first_available": "2010-11"
+  },
+  {
+   "name": "Nutricost Guarana 500 mg, 150 caps",
+   "brand": "Nutricost",
+   "level": "D",
+   "extra_confirmations": 0,
+   "reference_raw": false,
+   "clean_excipients": false,
+   "price": 14.95,
+   "regular_price": 14.95,
+   "price_date": "2026-12-27",
+   "units": 150,
+   "unit_amount": 100,
+   "dose": 100,
+   "form": "by_amount",
+   "prop65": false,
+   "prop65_retailers": [],
+   "label_daily": {
+    "caffeine": 200
+   },
+   "rating": 4.7,
+   "reviews": 298,
+   "low_reviews_total": 11,
+   "low_reviews_read": 11,
+   "complaint_themes": {
+    "side": 1
+   },
+   "first_available": "2023-09"
+  },
+  {
+   "name": "KAL Guarana 800 mg, 120 tabs",
+   "brand": "KAL",
+   "level": "D",
+   "extra_confirmations": 0,
+   "reference_raw": false,
+   "clean_excipients": false,
+   "price": 17.52,
+   "regular_price": 17.52,
+   "price_date": "2026-12-27",
+   "units": 120,
+   "unit_amount": 28,
+   "dose": 100,
+   "form": "by_amount",
+   "prop65": false,
+   "prop65_retailers": [],
+   "label_daily": {
+    "caffeine": 28
+   },
+   "rating": 4.7,
+   "reviews": 46,
+   "low_reviews_total": 2,
+   "low_reviews_read": 2,
+   "complaint_themes": {},
+   "first_available": "2010-08"
+  }
+ ],
+ "brands": {
+  "Source Naturals": {
+   "checked": "2026-12-27",
+   "founded": 1982,
+   "independent_cert": "none",
+   "gmp_third_party": false,
+   "manufacturer_disclosed": true,
+   "public_coa": false,
+   "serious_fda": "old",
+   "failed_independent_test": false,
+   "lab_tests": {
+    "tested": 4,
+    "failed": 0
+   },
+   "prop65_actions": true
+  },
+  "Nutricost": {
+   "checked": "2026-12-27",
+   "founded": 2013,
+   "independent_cert": "none",
+   "gmp_third_party": true,
+   "manufacturer_disclosed": true,
+   "public_coa": false,
+   "serious_fda": "none",
+   "failed_independent_test": true,
+   "lab_tests": {
+    "tested": 18,
+    "failed": 3
+   },
+   "prop65_actions": true
+  },
+  "KAL": {
+   "checked": "2026-12-27",
+   "founded": 1932,
+   "independent_cert": "none",
+   "gmp_third_party": true,
+   "manufacturer_disclosed": true,
+   "public_coa": false,
+   "serious_fda": "none",
+   "failed_independent_test": true,
+   "lab_tests": {
+    "tested": 4,
+    "failed": 2
+   },
+   "prop65_actions": false
+  }
+ }
+}

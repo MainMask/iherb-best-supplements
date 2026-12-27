@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.3 — 2026-12-27
+
+After a test run on guarana. Formulas and weights don't change, and the frozen tops keep their order.
+
+- FDA letters: the FDA database can miss older ones, so the first 5 brands also get one web search. It showed nothing for the maker of Source Naturals, whose 2016 letter decides 1st place in guarana.
+- The first 5 brands get FDA and GMP checked again in every full run, even with a fresh record in the brand database; differences are named.
+- `score.py`: "few reviews" is separate from "new product": KAL Guarana, on iHerb since 2010, was called new.
+- `score.py`: new flags for a composition criterion that doesn't separate the products and for a top of fewer than 5 brands, with a short output for the latter.
+- `SKILL.md` states its version; a test compares it with this file.
+- New presets: zinc and guarana. New frozen run: guarana.
+
 ## 1.8.2 — 2026-12-27
 
 Simplified without changing the method: scores, places and the script output are the same.

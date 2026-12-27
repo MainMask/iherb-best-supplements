@@ -1,9 +1,9 @@
 # Regression cases
 
-Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium, December 2026).
+Purpose: after any edit to SKILL.md, the references or the scripts, make sure the skill hasn't lost what already worked. Cases come from real runs (creatine, L-theanine, omega-3, vitamin D3, calcium + magnesium and guarana, December 2026).
 
 ## How to check
-1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine, omega-3, vitamin D3 and calcium + magnesium runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
+1. `python3 scripts/test_score.py` — automated tests: scores, weights, dose fit, Prop 65 at the end, the "Notion database → score.py" round trip, the frozen creatine, L-theanine, omega-3, vitamin D3, calcium + magnesium and guarana runs (`scripts/fixtures/`). Then `node scripts/test_browser.js` — the parsing rules of the browser scripts. All must pass. If a `…RegressionTest` fails after an intentional methodology change, update the expectation in the test and tell the user which places moved and why.
 2. Walk through the cases below against the current skill text: for each, find the rule that gives the expected result. No rule, or a rule giving something else, is a regression.
 
 "Stage 4" in the Rule column covers `references/scoring.md` too.
@@ -65,7 +65,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 ## Category presets
 | Situation | Expected result | Rule |
 | --- | --- | --- |
-| Category without a preset row (zinc, magnesium alone) | the skill builds its own row and states it; doesn't use another category's row | parameters |
+| Category without a preset row (iron, magnesium alone) | the skill builds its own row and states it; doesn't use another category's row | parameters |
 | Enteric coating: fish oil vs caffeine | normal for fish oil, breaks `clean_excipients` for caffeine | presets.md, excipients |
 | D3 softgel with 200 mg flaxseed oil in Supplement Facts (Natural Factors) | carrier oil, not a second active | presets.md |
 | Lemon-flavored fish oil; fruit punch creatine | the first is a candidate, the second goes to flavored | rule 3 (automated test) |
@@ -113,6 +113,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | iTested badge on the page, `itested` empty | level D | iherb-access.md (automated test) |
 | NSF search for "calcium magnesium" doesn't show Thorne | "Calcium-Magnesium" too | stage 3, brand-checks.md |
 | NSF search for "vitamin d3" doesn't show 21st Century | search by other spellings and by brand before the shortlist | stage 3, brand-checks.md |
+| The FDA database shows nothing, an open source dates a letter to 2016 (Threshold Enterprises, Source Naturals) | `serious_fda: "old"`, linked; without it guarana has another leader | brand-checks.md (automated test) |
+| Brand database record is two weeks old, the brand is in the first 5 (Nutricost: GMP "no", NSF registry "yes") | FDA and GMP checked again; the difference is named, nothing written without consent | stage 3, brand-checks.md |
 | ConsumerLab reports a failure but the product is paywalled | `failed_independent_test: null`, manual review | brand-checks.md |
 | One product with a current NSF or USP certificate, the rest level D (Thorne calcium + magnesium) | base weights 40/15/15/15/15: Thorne ahead of the cheapest untested NOW | stage 4 (automated test) |
 | Level A only on a product with Prop 65, no certificates | weights 25/20/20/20/15 | stage 4 (automated test) |
@@ -144,6 +146,9 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | "No strange smell", "no fishy burps" | not a complaint | reviews.js (automated test) |
 | Certified creatine with 13–21 reviews (MegaFood, BUBS) vs one with a longer history | loses up to 4.5 points, fading to zero at 50 reviews; not banned from first place, flagged as new | stage 4 (automated test) |
 | No reviews at all (Vitamatic) | `rating: null`; doesn't shift the category mean | stage 4 (automated test) |
+| 46 reviews, on iHerb since 2010 (KAL Guarana) | "few reviews", not "new product" | stage 4 (automated test) |
+| Raw material and excipients are the same for every product (guarana) | the script says Composition doesn't separate them | stage 4 (automated test) |
+| Three products passed (guarana) | short output, no padding; the script prints "Small top" | stage 4 (automated test) |
 | One underfill review (BUBS: 366 g instead of 450) | no penalty, but named in the output | stage 3 |
 
 ## Rating floor and complaints

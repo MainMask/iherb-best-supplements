@@ -87,15 +87,50 @@ class CalciumMagnesiumRegressionTest(unittest.TestCase):
         self.assertIn("magnesium 500 at a limit of 350", out)
 
 
+class GuaranaRegressionTest(unittest.TestCase):
+    """Frozen guarana run of 2026-12-27: three products, all level D."""
+    PATH = os.path.join(FIXTURES, "guarana-2026-12.json")
+
+    def order(self, **sn):
+        with open(self.PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        data["brands"]["Source Naturals"].update(sn)
+        items = score.prepare(data["items"])
+        w, _ = score.weights_for(items, 2026)
+        return [p["best"]["brand"] for p in score.rank(score.criteria(items, data["brands"], 2026), w)]
+
+    def test_a_missed_fda_letter_changes_the_leader(self):
+        self.assertEqual(self.order(), ["Nutricost", "Source Naturals", "KAL"])
+        self.assertEqual(self.order(serious_fda="none")[0], "Source Naturals")
+
+    def test_flags(self):
+        def run(path):
+            return subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True, check=True).stdout
+        out = run(self.PATH)
+        self.assertIn("Few reviews in the top 3", out)
+        self.assertNotIn("New products", out)
+        self.assertIn("Composition doesn't separate", out)
+        self.assertIn("Small top: brands passed: 3", out)
+        big = run(os.path.join(FIXTURES, "calcium-magnesium-2026-12.json"))
+        self.assertNotIn("Small top", big)
+        self.assertNotIn("Composition doesn't separate", big)
+
+
 class NewProductTest(unittest.TestCase):
     today = datetime.date(2026, 12, 12)
 
     def test_few_reviews(self):
-        self.assertIn("reviews: 21", score.new_product_flag(item("X", "X", "B", 1, 1, reviews=21), self.today))
+        old = item("X", "X", "B", 1, 1, reviews=46, first_available="2010-08")
+        self.assertEqual(score.new_product_flag(old, self.today), "")
+        self.assertIn("since 2010-08", score.few_reviews_flag(old, self.today))
+        self.assertIn("unknown", score.few_reviews_flag(item("X", "X", "B", 1, 1, reviews=21), self.today))
+        self.assertEqual(score.few_reviews_flag(item("X", "X", "B", 1, 1, reviews=50), self.today), "")
 
     def test_recent_listing(self):
         f = score.new_product_flag(item("X", "X", "B", 1, 1, first_available="2026-07"), self.today)
         self.assertIn("5 mo.", f)
+        both = item("X", "X", "B", 1, 1, reviews=5, first_available="2026-07")
+        self.assertEqual(score.few_reviews_flag(both, self.today), "")  # one flag is enough
 
     def test_established(self):
         self.assertEqual(score.new_product_flag(item("X", "X", "B", 1, 1, first_available="2016-09"),
@@ -126,7 +161,7 @@ class CliTest(unittest.TestCase):
             os.unlink(f.name)
         self.assertNotIn("no level A", out)  # New and Old have a current certificate
         self.assertIn("New products in the top 3", out)
-        self.assertIn("New (reviews: 21", out)
+        self.assertIn("New (on iHerb 8 mo., reviews: 21", out)
 
 
 class NotionBrandsTest(unittest.TestCase):
@@ -194,6 +229,19 @@ class EnglishOnlyTest(unittest.TestCase):
                 with open(os.path.join(folder, f), encoding="utf-8", errors="ignore") as fh:
                     bad += [f"{f}:{n}" for n, line in enumerate(fh, 1) if any("\u0400" <= c <= "\u04ff" for c in line)]
         self.assertEqual(bad, [])
+
+
+class VersionTest(unittest.TestCase):
+    def test_skill_version_matches_the_changelog(self):
+        import re
+        skill = os.path.dirname(os.path.dirname(SCRIPT))
+        log = os.path.join(os.path.dirname(os.path.dirname(skill)), "CHANGELOG.md")
+        with open(os.path.join(skill, "SKILL.md"), encoding="utf-8") as f:
+            version = re.search(r"^Version: (\d+\.\d+\.\d+)$", f.read(), re.M)
+        self.assertIsNotNone(version, "SKILL.md has no Version line")
+        if os.path.exists(log):  # an installed copy has no changelog
+            with open(log, encoding="utf-8") as f:
+                self.assertEqual(version[1], re.search(r"^## (\d+\.\d+\.\d+)", f.read(), re.M)[1])
 
 
 class FilesTest(unittest.TestCase):
