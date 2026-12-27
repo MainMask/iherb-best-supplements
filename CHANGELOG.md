@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.2 — 2026-12-27
+
+Simplified without changing the method: scores, places and the script output are the same.
+
+- SKILL.md is another tenth shorter: long rules are split into short points, repeated explanations are removed, formulas are only in `references/scoring.md`.
+- `score.py`: the long `main` is split into one function per report.
+- The calcium + magnesium preset has `keep` and `exclude` for `catalog.js`: without them the catalog filter dropped every "Calcium & Magnesium" product as a blend.
+
 ## 1.8.1 — 2026-12-27
 
 Scores and places don't change.

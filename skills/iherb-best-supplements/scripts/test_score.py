@@ -205,7 +205,7 @@ class FilesTest(unittest.TestCase):
         with open(os.path.join(root, "SKILL.md"), encoding="utf-8") as f:
             skill = f.read()
         for f in refs:
-            self.assertIn(f"references/{f}", skill)
+            self.assertTrue(f"references/{f}" in skill, f"{f} is not named in SKILL.md")
         texts = [skill] + [open(os.path.join(root, "references", f), encoding="utf-8").read() for f in refs]
         for name in set(re.findall(r"`references/([\w-]+\.md)`", "".join(texts))):
             self.assertIn(name, refs)

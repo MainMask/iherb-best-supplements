@@ -9,7 +9,7 @@
 //   ihCatalog.search(['legion triton', 'fish oil softgels'])  — site search: products missing from the category
 //   ihCatalog.list(0, 40, 'extra')   — what the search found that the category doesn't have
 //   ihCatalog.json('cand')           — candidates as JSON for saving
-// Options (take them from the category's row in the SKILL.md table):
+// Options (take them from the category's row in references/presets.md):
 //   format   — powder / capsules (veggie caps, softgels and gelcaps are the same format) / tablets / any (default)
 //   exclude  — regex: extra words that mean another form or a blend in this category
 //   keep     — regex: phrases that must not count as a blend ('EPA & DHA', 'with Creapure')

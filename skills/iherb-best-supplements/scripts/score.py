@@ -101,20 +101,8 @@ data.json:
 Penalty fields (serious_fda, failed_independent_test, prop65_actions): none / false only after
 searching; null or a missing field means "unchecked": no penalty, but a warning is printed for
 top-12 brands (check and rescore).
-Lab tests: failure rate (failed + 1) / (tested + 5) against the usual 20 %: 150 points per 1.00 of
-difference, from +15 to -30. A bonus doesn't add to independent_cert (the higher counts; lab_pass is
-replaced). failed_independent_test: true without counts is 1 failure of 1 test (-20).
-Rating floor: products rated below 4.0 with 100+ reviews are excluded automatically (printed).
-Complaint penalty (subtracted from the Reviews score): a theme counts from 3 reviews; serious
-themes 10 + 5 per review over 3 (all serious together ≤ 30), minor themes 2 + 1 per review over 3
-(together ≤ 5). A serious theme with 5+ reviews is flagged for manual review: the user decides
-whether the product stays in the top.
-Dose fit (Composition): exact +30 — the dose is one or two whole units (or powder); few +10 — three
-units; many 0 — four or more; split +10; over 0 — can't be made from whole units. In by_amount
-mode the number of units is dose / unit_amount: up to 2 exact, up to 3 few, more — many.
-Few reviews (under 50): the Reviews score loses 30 × (1 − reviews / 50) — at most 4.5 points of the total.
-Weights: 40/15/15/15/15 if some product without Prop 65 has level A or a current certificate (level B
-without test_year); otherwise 25/20/20/20/15. A one-lot report (level B with test_year) isn't enough.
+failed_independent_test: true without lab_tests counts is 1 failure of 1 test. Products rated below 4.0
+with 100+ reviews are excluded automatically (printed). Formulas and weights: references/scoring.md.
 The old format (a plain list of products) is accepted too: Brand = 0 for everyone.
 Output is in English for the agent; the agent reports in the user's language.
 """
@@ -624,6 +612,161 @@ def complaints_report(items, ranked):
             print("  Reviews not read yet: " + ", ".join(missing) + " — read them or mark 'reviews not read'.")
 
 
+def print_table(ranked, w, no_proof):
+    """The top itself."""
+    print("Weights:", w, "(no level A or current certificate — weights redistributed)" if no_proof else "")
+    print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | {CUR.strip()}/dose")
+
+    def line(prefix, r):
+        name = ("⚠P65 " if r["prop65"] else "") + r["name"]
+        print(f"{prefix:>2} | {name[:38]:38} | {r['quality']:3.0f} | {r['brand_score']:5.0f} | "
+              f"{r['composition']:4.0f} | {r['price']:4.0f} | {r['reviews']:3.0f} ({r['r_star']:.2f}) | "
+              f"{total(r, w):5.1f} | {CUR}{r['ppd']:.3f} {r['fit']}, {r['note']}")
+
+    for n, p in enumerate(ranked, 1):
+        line(n, p["best"])
+        for o in p["others"]:
+            line("↳", o)
+
+
+def price_date_report(top12, today):
+    """Prices of the top 12 without a date or from an old page copy."""
+    dated = [(i["name"], price_date_flag(i, today)) for i in top12]
+    if any(f for _, f in dated):
+        print("\nPrice dates (top 12) — confirm on the live page of another package size (iherb-access.md):")
+        for name, f in dated:
+            if f:
+                print(f"  {name}: {f}")
+
+
+def oxidation_report(items):
+    """Oils with a high TOTOX."""
+    oxidized = [i for i in items if oxidation_penalty(i)]
+    if oxidized:
+        print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}, Quality −{TOTOX_PENALTY}) — say so in cons: "
+              + ", ".join(f"{i['name']} ({i['totox']:g})" for i in oxidized))
+
+
+def retailer_report(top12):
+    """Prop 65 in other shops: warnings, and what of the first 5 wasn't searched."""
+    warned = [(n, i["name"], retailer_flag(i)) for n, i in enumerate(top12, 1) if retailer_flag(i)]
+    if warned:
+        print("\nProp 65 warnings in other shops — say so in the Prop 65 line and in cons:")
+        for n, name, f in warned:
+            print(f"  #{n} {name}: {f}")
+    not_searched = [i["name"] for i in top12[:5] if "prop65_retailers" not in i]
+    if not_searched:
+        print("\nOther shops not checked for Prop 65 (top 5; also check every product you recommend): " + "; ".join(not_searched))
+
+
+def limit_report(top12, limits):
+    """Label servings above the adult upper limit."""
+    over = [(i["name"], over_limit(i, limits)) for i in top12]
+    if any(o for _, o in over):
+        print("\nLabel serving above the upper limit — say so in cons and give a safe number of units:")
+        for name, o in over:
+            if o:
+                print(f"  {name}: {', '.join(o)}")
+
+
+def robustness_report(rows, ranked, w):
+    """Does the leader or the top 3 change with the weights?"""
+    base_top3 = [p["best"]["brand"] for p in ranked[:3]]
+    print("\nRobustness (weight ±10, taken from price):")
+    stable = True
+    for crit in ("quality", "brand"):
+        for d in (-10, 10):
+            if w[crit] + d < 0 or w["price"] - d < 0:
+                continue
+            w2 = dict(w, **{crit: w[crit] + d, "price": w["price"] - d})
+            top3 = [p["best"]["brand"] for p in rank(rows, w2)[:3]]
+            changed = top3[0] != base_top3[0] or set(top3) != set(base_top3)
+            stable &= not changed
+            print(f"  {NAMES[crit].lower()} {w2[crit]}, price {w2['price']}: leader {top3[0]}; "
+                  f"top 3 {'changes: ' + ', '.join(top3) if changed else 'same'}")
+    print("Result: ranking is robust" if stable else "Result: leader/top 3 depend on weights — say so in the output")
+
+
+def tie_report(ranked, w):
+    """Near ties at the boundaries of the top."""
+    for k, a, b, ta, tb in near_ties(ranked, w):
+        print(f"Near tie at the {k}/{k + 1} boundary: {a} {ta:.2f} and {b} {tb:.2f} — say so in the output.")
+
+
+def test_age_report(items, year):
+    """Stale and expired one-off tests."""
+    tests = [(i["name"], effective_level(i, year)[1]) for i in items if effective_level(i, year)[1]]
+    if tests:
+        print("\nTest age:")
+        for name, msg in tests:
+            print(f"  {name}: {msg}")
+
+
+def brand_check_report(ranked, brands, today):
+    """Unchecked penalties and stale brand records among the top 12."""
+    top12 = [p["best"]["brand"] for p in ranked[:12]]
+    todo = [(b, unchecked_penalties(brands.get(b, {}))) for b in top12]
+    todo = [(b, u) for b, u in todo if u]
+    if todo and brands:
+        print("\nUNCHECKED penalties for top-12 brands (null = no penalty) — check and rescore:")
+        for b, u in todo:
+            print(f"  {b}: {', '.join(u)}")
+    stale = [(b, stale_check(brands.get(b, {}), today)) for b in top12 if b in brands]
+    old = [(b, d) for b, d in stale if d is not None and d > BRAND_CHECK_DAYS]
+    nodate = [b for b, d in stale if d is None]
+    if old:
+        print(f"\nBrand check older than {BRAND_CHECK_DAYS} days — recheck: "
+              + ", ".join(f"{b} ({d} days)" for b, d in old))
+    if nodate:
+        print("No check date (checked): " + ", ".join(nodate))
+
+
+def brand_report(items, brands, ranked, year):
+    """Brand scores with flags; a doubtful leader; weak brands in the top 10."""
+    print("\nBrands:")
+    for b in sorted({brand_of(i) for i in items}):
+        s, age, flags = brand_score(brands.get(b, {}), year)
+        print(f"  {b}: {s:.0f}" + (f", {age} years" if age is not None else "") +
+              (f" — {'; '.join(flags)}" if flags else ""))
+    leader = ranked[0]["best"]["brand"]
+    _, _, lflags = brand_score(brands.get(leader, {}), year)
+    lflags = [f for f in lflags if not f.startswith("penalties")]
+    if lflags:
+        print(f"Leader {leader}: {'; '.join(lflags)} — say so in the output.")
+
+    weak = [(n, p["best"]["brand"], p["best"]["brand_score"]) for n, p in enumerate(ranked[:10], 1)
+            if p["best"]["brand_score"] <= WEAK_BRAND + EPS]
+    if weak and brands:
+        print(f"\nWeak brands in the top 10 (Brand ≤ {WEAK_BRAND}) — say so in cons, don't recommend: "
+              + "; ".join(f"#{n} {b} ({s:.0f})" for n, b, s in weak))
+
+
+def new_product_report(items, ranked, today):
+    """Products with a short review history in the top 10."""
+    newf = {i["name"]: new_product_flag(i, today) for i in items}
+    top3_new = [(p["best"]["brand"], newf[p["best"]["name"]]) for p in ranked[:3] if newf[p["best"]["name"]]]
+    other_new = [(n + 1, p["best"]["brand"], newf[p["best"]["name"]])
+                 for n, p in enumerate(ranked[3:10], 3) if newf[p["best"]["name"]]]
+    if top3_new:
+        print("\nNew products in the top 3 (short history — say so in the output): "
+              + "; ".join(f"{b} ({f})" for b, f in top3_new))
+    if other_new:
+        print("New products in places 4–10: " + "; ".join(f"#{n} {b} ({f})" for n, b, f in other_new))
+
+
+def level_report(rows):
+    """Is there enough verified data to tell the products apart?"""
+    lv = {}
+    for r in rows:
+        if r["brand"] not in lv or LEVEL_ORDER.index(r["level"]) < LEVEL_ORDER.index(lv[r["brand"]]):
+            lv[r["brand"]] = r["level"]
+    d_share = sum(1 for x in lv.values() if x == "D") / len(lv)
+    if d_share >= 0.6:
+        better = [b for b, x in lv.items() if x != "D"]
+        print(f"\nQuality barely distinguishable: level D for {d_share:.0%} of brands — brand and price decide the order. "
+              f"Say so in the output. Better product data: {', '.join(better) if better else 'nobody'}.")
+
+
 def parse_args(argv):
     opts = {"year": None, "shortlist": None, "compare": None}
     pos, k = [], 0
@@ -710,129 +853,24 @@ def main():
         return
 
     ranked = rank(rows, w)
-    print("Weights:", w, "(no level A or current certificate — weights redistributed)" if no_proof else "")
-    print(f"{'#':>2} | {'Product':38} | Qua | Brand | Comp | Pric | Rev (R*) | Tot  | {CUR.strip()}/dose")
-
-    def line(prefix, r):
-        name = ("⚠P65 " if r["prop65"] else "") + r["name"]
-        print(f"{prefix:>2} | {name[:38]:38} | {r['quality']:3.0f} | {r['brand_score']:5.0f} | "
-              f"{r['composition']:4.0f} | {r['price']:4.0f} | {r['reviews']:3.0f} ({r['r_star']:.2f}) | "
-              f"{total(r, w):5.1f} | {CUR}{r['ppd']:.3f} {r['fit']}, {r['note']}")
-
-    for n, p in enumerate(ranked, 1):
-        line(n, p["best"])
-        for o in p["others"]:
-            line("↳", o)
-
     by_name = {i["name"]: i for i in items}
     top12 = [by_name[p["best"]["name"]] for p in ranked[:12]]
-    dated = [(i["name"], price_date_flag(i, today)) for i in top12]
-    if any(f for _, f in dated):
-        print("\nPrice dates (top 12) — confirm on the live page of another package size (iherb-access.md):")
-        for name, f in dated:
-            if f:
-                print(f"  {name}: {f}")
-    oxidized = [i for i in items if oxidation_penalty(i)]
-    if oxidized:
-        print(f"\nHigh oxidation (TOTOX > {TOTOX_HIGH}, Quality −{TOTOX_PENALTY}) — say so in cons: "
-              + ", ".join(f"{i['name']} ({i['totox']:g})" for i in oxidized))
-
-    warned = [(n, i["name"], retailer_flag(i)) for n, i in enumerate(top12, 1) if retailer_flag(i)]
-    if warned:
-        print("\nProp 65 warnings in other shops — say so in the Prop 65 line and in cons:")
-        for n, name, f in warned:
-            print(f"  #{n} {name}: {f}")
-    not_searched = [i["name"] for i in top12[:5] if "prop65_retailers" not in i]
-    if not_searched:
-        print("\nOther shops not checked for Prop 65 (top 5; also check every product you recommend): " + "; ".join(not_searched))
     limits = data.get("limits", {}) if isinstance(data, dict) else {}
-    over = [(i["name"], over_limit(i, limits)) for i in top12]
-    if any(o for _, o in over):
-        print("\nLabel serving above the upper limit — say so in cons and give a safe number of units:")
-        for name, o in over:
-            if o:
-                print(f"  {name}: {', '.join(o)}")
 
-    base_top3 = [p["best"]["brand"] for p in ranked[:3]]
-    print("\nRobustness (weight ±10, taken from price):")
-    stable = True
-    for crit in ("quality", "brand"):
-        for d in (-10, 10):
-            if w[crit] + d < 0 or w["price"] - d < 0:
-                continue
-            w2 = dict(w, **{crit: w[crit] + d, "price": w["price"] - d})
-            top3 = [p["best"]["brand"] for p in rank(rows, w2)[:3]]
-            changed = top3[0] != base_top3[0] or set(top3) != set(base_top3)
-            stable &= not changed
-            print(f"  {NAMES[crit].lower()} {w2[crit]}, price {w2['price']}: leader {top3[0]}; "
-                  f"top 3 {'changes: ' + ', '.join(top3) if changed else 'same'}")
-    print("Result: ranking is robust" if stable else "Result: leader/top 3 depend on weights — say so in the output")
-
-    for k, a, b, ta, tb in near_ties(ranked, w):
-        print(f"Near tie at the {k}/{k + 1} boundary: {a} {ta:.2f} and {b} {tb:.2f} — say so in the output.")
-
+    print_table(ranked, w, no_proof)
+    price_date_report(top12, today)
+    oxidation_report(items)
+    retailer_report(top12)
+    limit_report(top12, limits)
+    robustness_report(rows, ranked, w)
+    tie_report(ranked, w)
     sale_check(items, brands, year, w, ranked)
-
-    tests = [(i["name"], effective_level(i, year)[1]) for i in items if effective_level(i, year)[1]]
-    if tests:
-        print("\nTest age:")
-        for name, msg in tests:
-            print(f"  {name}: {msg}")
-
-    top12 = [p["best"]["brand"] for p in ranked[:12]]
-    todo = [(b, unchecked_penalties(brands.get(b, {}))) for b in top12]
-    todo = [(b, u) for b, u in todo if u]
-    if todo and brands:
-        print("\nUNCHECKED penalties for top-12 brands (null = no penalty) — check and rescore:")
-        for b, u in todo:
-            print(f"  {b}: {', '.join(u)}")
-    stale = [(b, stale_check(brands.get(b, {}), today)) for b in top12 if b in brands]
-    old = [(b, d) for b, d in stale if d is not None and d > BRAND_CHECK_DAYS]
-    nodate = [b for b, d in stale if d is None]
-    if old:
-        print(f"\nBrand check older than {BRAND_CHECK_DAYS} days — recheck: "
-              + ", ".join(f"{b} ({d} days)" for b, d in old))
-    if nodate:
-        print("No check date (checked): " + ", ".join(nodate))
-
-    print("\nBrands:")
-    for b in sorted({brand_of(i) for i in items}):
-        s, age, flags = brand_score(brands.get(b, {}), year)
-        print(f"  {b}: {s:.0f}" + (f", {age} years" if age is not None else "") +
-              (f" — {'; '.join(flags)}" if flags else ""))
-    leader = ranked[0]["best"]["brand"]
-    _, _, lflags = brand_score(brands.get(leader, {}), year)
-    lflags = [f for f in lflags if not f.startswith("penalties")]
-    if lflags:
-        print(f"Leader {leader}: {'; '.join(lflags)} — say so in the output.")
-
-    weak = [(n, p["best"]["brand"], p["best"]["brand_score"]) for n, p in enumerate(ranked[:10], 1)
-            if p["best"]["brand_score"] <= WEAK_BRAND + EPS]
-    if weak and brands:
-        print(f"\nWeak brands in the top 10 (Brand ≤ {WEAK_BRAND}) — say so in cons, don't recommend: "
-              + "; ".join(f"#{n} {b} ({s:.0f})" for n, b, s in weak))
-
-    newf = {i["name"]: new_product_flag(i, today) for i in items}
-    top3_new = [(p["best"]["brand"], newf[p["best"]["name"]]) for p in ranked[:3] if newf[p["best"]["name"]]]
-    other_new = [(n + 1, p["best"]["brand"], newf[p["best"]["name"]])
-                 for n, p in enumerate(ranked[3:10], 3) if newf[p["best"]["name"]]]
-    if top3_new:
-        print("\nNew products in the top 3 (short history — say so in the output): "
-              + "; ".join(f"{b} ({f})" for b, f in top3_new))
-    if other_new:
-        print("New products in places 4–10: " + "; ".join(f"#{n} {b} ({f})" for n, b, f in other_new))
-
+    test_age_report(items, year)
+    brand_check_report(ranked, brands, today)
+    brand_report(items, brands, ranked, year)
+    new_product_report(items, ranked, today)
     complaints_report(items, ranked)
-
-    lv = {}
-    for r in rows:
-        if r["brand"] not in lv or LEVEL_ORDER.index(r["level"]) < LEVEL_ORDER.index(lv[r["brand"]]):
-            lv[r["brand"]] = r["level"]
-    d_share = sum(1 for x in lv.values() if x == "D") / len(lv)
-    if d_share >= 0.6:
-        better = [b for b, x in lv.items() if x != "D"]
-        print(f"\nQuality barely distinguishable: level D for {d_share:.0%} of brands — brand and price decide the order. "
-              f"Say so in the output. Better product data: {', '.join(better) if better else 'nobody'}.")
+    level_report(rows)
 
 
 if __name__ == "__main__":
