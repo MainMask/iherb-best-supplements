@@ -24,10 +24,10 @@
   const section = (t, startRe, len) => { const i = t.search(startRe); return i < 0 ? '' : t.slice(i, i + len); };
 
   // A warning says that the product can expose you to a listed chemical. A bare mention is not a warning:
-  // Short forms count too: "Prop 65 - Reproductive harm", "WARNING: Cancer - www.P65Warnings.ca.gov".
+  // Short forms count too: "Prop 65 - Reproductive harm", "Reproductive harm. Prop 65", "WARNING: Cancer - www.P65Warnings.ca.gov".
   // Dr. Tobias fish oil says "guaranteed to be within Proposition 65 limits".
   S.prop65 = (t) => {
-    const warn = t.search(/known to the State of California|Prop(osition)?\.? ?65\W{1,5}(cancer|reproductive|birth defects)|(cancer|reproductive harm)\W{1,5}(www\.)?P65Warnings|can expose you to (a )?chemicals?|warning:?[^.]{0,40}(Prop(osition)?\.? ?65|California)/i);
+    const warn = t.search(/known to the State of California|Prop(osition)?\.? ?65\W{1,5}(cancer|reproductive|birth defects)|(cancer|reproductive harm|birth defects)\W{1,5}((www\.)?P65Warnings|Prop(osition)?\.? ?65)|can expose you to (a )?chemicals?|warning:?[^.]{0,40}(Prop(osition)?\.? ?65|California)/i);
     const any = warn >= 0 ? warn : t.search(/Prop(osition)?\.? ?65|California residents|State of California/i);
     return { p65: warn >= 0, mention: warn < 0 && any >= 0, text: any < 0 ? '' : t.slice(Math.max(0, any - 120), any + 200) };
   };

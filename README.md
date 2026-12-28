@@ -1,6 +1,6 @@
 # iHerb Best Supplements
 
-An agent skill for Claude that builds an evidence-based **top-10 of supplements in an iHerb category** — creatine, L-theanine, caffeine, omega-3, vitamin D3 or any other — and keeps it up to date.
+An agent skill for Claude that builds an evidence-based **top-10 of supplements in an iHerb category** — creatine, L-theanine, caffeine, omega-3, vitamin D3 or any other — adds a short list of the 4–7 products worth choosing from, and keeps the top up to date.
 
 It doesn't rank by marketing badges or star ratings alone. Every product is scored on verifiable data: independent lab tests, the brand's regulatory history, the label, price per dose and what unhappy buyers actually report. All scoring is done by a script, so the same data always gives the same order.
 

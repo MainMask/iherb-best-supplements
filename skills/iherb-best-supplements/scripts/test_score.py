@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for score.py and notion_brands.py. Run: python3 scripts/test_score.py (from the skill folder)."""
+import contextlib
 import datetime
+import io
 import json
 import os
 import signal
@@ -46,6 +48,17 @@ class WarningsTest(unittest.TestCase):
         self.assertEqual(len(score.over_limit(it(500), {"magnesium": 350})), 1)
         with self.assertRaises(SystemExit):
             score.over_limit(it(500), {})
+
+    def test_upper_limit_covers_every_version_of_a_brand(self):
+        items = score.prepare([item("Best 300", "X", "B", 1, 1, label_daily={"magnesium": 300}),
+                               item("Second 500", "X", "D", 1, 1, label_daily={"magnesium": 500})])
+        ranked = score.rank(score.criteria(items, {}, 2026), score.WEIGHTS)
+        self.assertEqual([len(p["others"]) for p in ranked], [1])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            score.limit_report(score.versions(ranked[:12], items), {"magnesium": 350})
+        self.assertIn("Second 500: magnesium 500 at a limit of 350", out.getvalue())
+        self.assertNotIn("Best 300", out.getvalue())
 
 
 class CalciumMagnesiumRegressionTest(unittest.TestCase):

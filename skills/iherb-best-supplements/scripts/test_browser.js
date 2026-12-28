@@ -50,6 +50,9 @@ test('products: Prop 65 warning vs a bare mention', () => {
   assert.equal(p('Notice to California Consumers: Consuming this product can expose you to chemicals including lead'), 'P65');
   assert.equal(p('Warnings Prop 65 - Reproductive harm. Keep out of reach'), 'P65');
   assert.equal(p('WARNING: Cancer and Reproductive Harm - www.P65Warnings.ca.gov/food'), 'P65');
+  assert.equal(p('Warnings Reproductive harm. Prop 65. Keep out of reach'), 'P65');
+  assert.equal(p('WARNING: Cancer and Reproductive Harm (Proposition 65)'), 'P65');
+  assert.equal(p('Supports women through every reproductive stage. Prop 65 compliant.'), 'P65?');
   assert.equal(p('This product is PCB tested and guaranteed to be within Proposition 65 limits.'), 'P65?');
   assert.equal(p('Keep out of reach of children.'), '');
 });

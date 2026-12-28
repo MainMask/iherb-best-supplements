@@ -81,6 +81,8 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 
 | "Is there anything better?" answered with a product outside the top (Nature Made Ca-Mg-Zn, "Discontinued" on the brand site) | checked by rule 6 before it's named | rule 6 |
 | Label serving has 500 mg magnesium at a limit of 350 | in cons, with a safe number of tablets; not scored | rule 5 (automated test) |
+| Label serving above the limit only on a brand's second version, which shares the row | flagged too | rule 5 (automated test) |
+| Lower places held by similar untested products that differ mostly in price (calcium: Mason Natural next to 21st Century, Nature's Truth next to Nature's Bounty) | the top keeps them; the short list leaves the duplicates out, one line each | stage 5 |
 | Near variant with zinc in the note | "Also contains zinc" in full words, without "⚠" | stage 5 |
 
 ## Prop 65
@@ -98,7 +100,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | One shop warns about the pick (Solgar Calcium Magnesium Citrate, Amazon) | recommended only with the warning in the same sentence | rule 1 |
 | Ubuy repeats the Amazon listing (Solgar Calcium Magnesium Citrate) | one shop: only in cons | iherb-access.md |
 | Amazon warning on the variant with zinc and D3 | another product, doesn't count | iherb-access.md |
-| "Prop 65 - Reproductive harm" on an iHerb page | a warning | iherb-access.md (automated test) |
+| "Prop 65 - Reproductive harm" or "Reproductive harm. Prop 65" on an iHerb page | a warning | iherb-access.md (automated test) |
 | California AG search without quotes | not allowed: search in quotes and by legal entities (Thorne was found only that way) | brand-checks.md |
 
 ## Evidence and brand

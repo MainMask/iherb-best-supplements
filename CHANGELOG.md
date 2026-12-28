@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 — 2026-12-28
+
+After a test run on calcium. Scores and places don't change.
+
+- `products.js`: "Reproductive harm. Prop 65" is a warning. Only the reverse order of words was recognized, so such a product could enter the top as clean.
+- `score.py`: upper limits are checked for every version of the first 12 brands, not only the best one.
+- A short list after the table: 4–7 products, each with its own role, without untested duplicates. The top itself stays the same.
+
 ## 2.0.0 — 2026-12-27
 
 Simpler: scoring terms that never changed a result are gone, the rules carry no case histories, and close scores are shown as equal. Checked on six frozen runs: no product leaves a top 10; places change only in L-theanine (2nd and 3rd swap).

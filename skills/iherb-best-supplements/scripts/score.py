@@ -638,9 +638,15 @@ def retailer_report(top12):
         print("\nOther shops not checked for Prop 65 (top 5; also check every product you recommend): " + "; ".join(not_searched))
 
 
-def limit_report(top12, limits):
+def versions(places, items):
+    """Every version of the given places: the best one and the others that share its row."""
+    by_name = {i["name"]: i for i in items}
+    return [by_name[r["name"]] for p in places for r in [p["best"], *p["others"]]]
+
+
+def limit_report(items, limits):
     """Label servings above the adult upper limit."""
-    over = [(i["name"], over_limit(i, limits)) for i in top12]
+    over = [(i["name"], over_limit(i, limits)) for i in items]
     if any(o for _, o in over):
         print("\nLabel serving above the upper limit — say so in cons and give a safe number of units:")
         for name, o in over:
@@ -842,7 +848,7 @@ def main():
     price_date_report(top12, today)
     oxidation_report(items)
     retailer_report(top12)
-    limit_report(top12, limits)
+    limit_report(versions(ranked[:12], items), limits)
     group_report(ranked, w)
     sale_check(items, brands, year, w, ranked)
     test_age_report(items, year)

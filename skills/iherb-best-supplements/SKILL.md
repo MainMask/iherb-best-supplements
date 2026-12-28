@@ -5,7 +5,7 @@ description: "Ranks the best supplements of an iHerb category (top-10 by one met
 
 # Top-10 supplements of an iHerb category
 
-Version: 2.0.0
+Version: 2.1.0
 
 **Language.** Everything the user sees — chat, document, Notion note, pros, cons, exclusion reasons — is in the user's language: translate the quoted labels and the Notion template, keep the structure. An existing note keeps its own headings and labels word for word. For a new or empty note copy the columns, labels and order of one or two finished notes from the same Notion database; translate the template only if there are none. Text in this repository is English only.
 
@@ -96,6 +96,7 @@ Every flag the script prints goes into the output or is resolved before it; "che
 
 ## Stage 5. Output
 1. A document titled "Top 10 {category} on iHerb ({month year})" (not in a test run): conclusion; table with scores and groups; a comment on each; brand table with links; passed but didn't make it; excluded with reasons; methodology and sources; what remains unchecked. If the category has them, up to 3 **near variants** with one or two extra actives that beat the top on price or evidence, unscored, checked by rule 6. For a combination — the price of buying the actives separately.
+   **Short list** (a top of 8 or more): right after the table name the 4–7 products worth choosing from, each with its own role — certified, cheapest, another raw material, another dose. Leave out a level D product if another one of the same raw material and dose has better evidence or a lower price: one line on what it duplicates. Nothing that rule 1 or "Weak brand" bars from recommendation. Places and scores of the top don't change. Before writing to Notion ask which one goes into the note, the short list or the full top.
 2. A Notion note in a markdown code block:
 
 ```markdown
@@ -122,7 +123,7 @@ Every flag the script prints goes into the output or is resolved before it; "che
    - Links are www.iherb.com/pr/..., opened or found in iHerb results. An existing page with another table format keeps its columns.
 3. If there's a Notion page: offer to replace its shortlist section, update the brand database and attach `data.json` as `data-YYYY-MM-DD.json` (it makes a quick update possible). Write nothing without consent, touch no other sections.
 4. If your pick isn't first, say why in its line and wherever you recommend it. The table and the advice must never disagree silently.
-5. In chat: the first group, the best value, the main caveats, the manual-review list with links.
+5. In chat: the first group, the short list, the best value, the main caveats, the manual-review list with links.
 
 ## Stage 6 (on request). Usage note
 Check each claim against professional society positions and systematic reviews (PubMed connector if available, cite by PMID with a link): confirmed / disputed / not supported. Propose corrected text in the same structure, with the upper safe dose and main contraindications if the sources have them.
