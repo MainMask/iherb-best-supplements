@@ -5,7 +5,7 @@ description: "Ranks the best supplements of an iHerb category (top-10 by one met
 
 # Top-10 supplements of an iHerb category
 
-Version: 2.1.0
+Version: 2.1.1
 
 **Language.** Everything the user sees — chat, document, Notion note, pros, cons, exclusion reasons — is in the user's language: translate the quoted labels and the Notion template, keep the structure. An existing note keeps its own headings and labels word for word. For a new or empty note copy the columns, labels and order of one or two finished notes from the same Notion database; translate the template only if there are none. Text in this repository is English only.
 
@@ -64,6 +64,7 @@ Take them from the request; the rest are defaults. Don't ask if the category is 
 - Exclude other forms and formats, blends (check every candidate's Supplement Facts, not the name), gummies, "Do not consider", discontinued and out-of-stock products. One-line reason each; "out of stock" is a separate group.
 - **Discontinuation** is checked on the brand site too, before scoring: for the first 15 of `--shortlist` and for the cheapest product, which sets the price scale. "Discontinued" or "while supplies last" excludes the product even if iHerb shows stock.
 - `score.py` excludes products rated below 4.0 with 100+ reviews; list them with the rating.
+- **Calcium and magnesium:** check that the stated amount can come from the salts named in Supplement Facts (citrate is at most 16 % magnesium, glycinate 14 %; one capsule holds about 1,100 mg of powder at most). It can't, and there is no certificate or test of the content — list it separately: "label amount doesn't fit the salt, ask the brand".
 
 ## Stage 3. Data
 - **Product (iHerb):** name, size, price, regular price during a sale, units, active per unit, rating, review count, Supplement Facts, other ingredients, raw material, testing claims, Prop 65, "First available". Don't compute price per dose or dose fit yourself: the script does.

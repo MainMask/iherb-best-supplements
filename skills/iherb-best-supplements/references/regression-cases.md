@@ -48,6 +48,7 @@ Purpose: after any edit to SKILL.md, the references or the scripts, make sure th
 | "Fish oil 1,000 mg" with 180 EPA / 120 DHA | 300 mg | rule 4 |
 | Vitamin E with 89 % DV in Supplement Facts of a fish oil (Carlson Super Omega-3 Gems) | antioxidant, not a blend | rule 3 |
 | "Omega-3 Plus Vitamin E" | blend, excluded | rule 3 |
+| 200 mg magnesium from citrate in one capsule (EVLution): about 1,235 mg of citrate | listed separately, "ask the brand"; 150 mg in a capsule (Natural Factors) or 200 mg in a tablet (Solgar) passes | stage 2 |
 | Amount of the active not stated | excluded with this reason; the script stops if it's passed anyway | rule 4 (automated test) |
 
 ## Region and own lists

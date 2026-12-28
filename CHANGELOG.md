@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 — 2026-12-28
+
+After a test run on magnesium. Scores and places don't change.
+
+- Calcium and magnesium: a product whose stated amount can't come from its salt is listed separately instead of entering the top. Such labels look cheap per dose.
+
 ## 2.1.0 — 2026-12-28
 
 After a test run on calcium. Scores and places don't change.
